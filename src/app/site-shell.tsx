@@ -342,6 +342,7 @@ export default function SiteShell({
           <a href="#home" title="Home">⌂</a>
           <a href="#music" title="Music" aria-label="Music"><svg width="28" height="26" viewBox="0 0 28 26" fill="none" aria-hidden="true"><path d="M2 13C3 13 3 8 5 8S7 18 9 18 11 4 13 4 15 22 17 22 19 8 21 8 23 18 25 18 25 13 26 13" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" /></svg></a>
           <a href="#shows" title="Shows">▦</a>
+          <a href="#promo" title="Promo" aria-label="Promo">▷</a>
           <a href="#booking" title="Booking">＋</a>
           <a href="#story" title="Story">◇</a>
         </nav>
@@ -564,6 +565,29 @@ export default function SiteShell({
           </div>
         </section>
 
+        <section id="promo" className={styles.section}>
+          <div className={styles.sectionHeading}>
+            <div>
+              <p className={styles.kicker}>WATCH</p>
+              <h2>Promo</h2>
+            </div>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "1rem" }}>
+            <iframe
+              title="George Grissom promotional video"
+              src="https://www.facebook.com/plugins/video.php?height=476&href=https%3A%2F%2Fwww.facebook.com%2Freel%2F967531306441006%2F&show_text=true&width=271&t=0"
+              width={271}
+              height={591}
+              style={{ border: "none", overflow: "hidden", maxWidth: "100%" }}
+              scrolling="no"
+              loading="lazy"
+              allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+              allowFullScreen
+            />
+            <a className={styles.secondary} href="https://www.facebook.com/reel/967531306441006/" target="_blank" rel="noreferrer">Watch on Facebook ↗</a>
+          </div>
+        </section>
+
         <section id="booking" className={styles.bookingSection}>
           <div className={styles.bookingIntro}>
             <p className={styles.kicker}>BOOKING</p>
@@ -635,6 +659,7 @@ export default function SiteShell({
           <div>
             <a href="#music">Music</a>
             <a href="#shows">Shows</a>
+            <a href="#promo">Promo</a>
             <a href="#booking">Booking</a>
             <a href="/terms/digital-music">Digital License</a>
             <a href="/admin/login">Admin</a>
