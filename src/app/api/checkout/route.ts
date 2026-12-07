@@ -92,6 +92,7 @@ export async function POST(request: Request) {
       const song = await prisma.song.findUnique({ where: { slug: product.trackSlug } });
       if (!song) return NextResponse.json({ error: "Song not found" }, { status: 404 });
       if (product.sku === ARTIST_RELEASE_SKU) {
+        if (!song.isPublic || !song.publicShortlist) return NextResponse.json({ error: "Release not activated" }, { status: 409 });
         return artistTrackCheckout(product, song.id, body, visitorId, existingVisitorId);
       }
     }
@@ -111,6 +112,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "This song is not available as a WAV download" }, { status: 409 });
     }
     if (product.sku === ARTIST_RELEASE_SKU) {
+      if (!song.isPublic || !song.publicShortlist) return NextResponse.json({ error: "Release not activated" }, { status: 409 });
       return artistTrackCheckout(product, song.id, body, visitorId, existingVisitorId);
     }
     return digitalCheckoutResponse(product, visitorId, existingVisitorId);
