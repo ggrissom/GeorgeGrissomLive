@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { digitalProductForSku } from "@/lib/digital-products";
 import { isPaidCheckoutSession } from "@/lib/stripe-fulfillment-policy";
+import { ARTIST_RELEASE_SKU, ARTIST_RELEASE_SLUG, ARTIST_TRACK_PRICE_CENTS, validateArtistTip } from "@/lib/artist-tip";
 
 type CheckoutSessionLike = {
   id: string;
@@ -52,6 +53,15 @@ export async function fulfillCheckoutSession(session: CheckoutSessionLike) {
 
     if (!song) {
       return { fulfilled: false, reason: "missing_song_metadata" as const };
+    }
+
+    if (metadata.sku === ARTIST_RELEASE_SKU || song.slug === ARTIST_RELEASE_SLUG) {
+      const tipText = metadata.artistTipCents || "";
+      const tip = /^\d+$/.test(tipText) ? validateArtistTip(Number(tipText), true) : null;
+      if (metadata.sku !== ARTIST_RELEASE_SKU || song.slug !== ARTIST_RELEASE_SLUG || tip === null ||
+          (session.amount_total ?? 0) < ARTIST_TRACK_PRICE_CENTS + tip) {
+        return { fulfilled: false, reason: "invalid_artist_release_payment" as const };
+      }
     }
 
     await prisma.songPurchase.upsert({
