@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import styles from "./record-site.module.css";
+import { ARTIST_RELEASE_SLUG, ARTIST_RELEASE_SKU, parseArtistTipAmount } from "@/lib/artist-tip";
 
 type EventRow = {
   id: string;
@@ -92,6 +93,11 @@ export default function SiteShell({
   const [bookingStatus, setBookingStatus] = useState("");
   const [purchaseStatus, setPurchaseStatus] = useState("");
   const [checkoutSku, setCheckoutSku] = useState<string | null>(null);
+  const [tipSku, setTipSku] = useState<string | null>(null);
+  const [tipAmount, setTipAmount] = useState("0.00");
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
+  const initialAutoplayAttempted = useRef(false);
+  const parsedTip = parseArtistTipAmount(tipAmount);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const autoplayAfterTrackChangeRef = useRef(false);
 
@@ -210,6 +216,18 @@ export default function SiteShell({
     audio.play().catch(() => setPlaying(false));
   }, [activeTrack, filter]);
 
+  useEffect(() => {
+    if (initialAutoplayAttempted.current || current?.slug !== ARTIST_RELEASE_SLUG || current.id !== defaultTrackId) return;
+    const audio = audioRef.current;
+    if (!audio || document.hidden) return;
+    initialAutoplayAttempted.current = true;
+    audio.volume = 0.5;
+    audio.play().catch(() => {
+      setPlaying(false);
+      setAutoplayBlocked(true);
+    });
+  }, [current, defaultTrackId]);
+
   function activateAndPlay(index: number) {
     if (index < 0 || index >= tracks.length) return;
 
@@ -230,7 +248,13 @@ export default function SiteShell({
     activateAndPlay(index);
   }
 
-  async function startCheckout(sku: string) {
+  async function startCheckout(sku: string, artistTipCents?: number) {
+    if (sku === ARTIST_RELEASE_SKU && artistTipCents === undefined) {
+      setTipSku(sku);
+      setTipAmount("0.00");
+      setPurchaseStatus("");
+      return;
+    }
     setCheckoutSku(sku);
     setPurchaseStatus("");
 
@@ -238,7 +262,10 @@ export default function SiteShell({
       const response = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sku })
+        body: JSON.stringify({
+          sku,
+          ...(sku === ARTIST_RELEASE_SKU ? { artistTipCents, artistTipConfirmed: true } : {})
+        })
       });
       const result = await response.json().catch(() => ({}));
 
@@ -262,7 +289,7 @@ export default function SiteShell({
   function togglePlay() {
     const audio = audioRef.current;
     if (!audio || filter === "Counterfist Archive" || !current) return;
-    if (audio.paused) audio.play().catch(() => setPlaying(false));
+    if (audio.paused) audio.play().then(() => setAutoplayBlocked(false)).catch(() => setPlaying(false));
     else audio.pause();
   }
 
@@ -335,6 +362,11 @@ export default function SiteShell({
           : undefined}
         preload="metadata"
       />
+      {autoplayBlocked && current?.slug === ARTIST_RELEASE_SLUG && !playing && (
+        <button type="button" onClick={togglePlay} aria-label="Play the new single" style={{ position: "fixed", bottom: "1rem", right: "1rem", zIndex: 50, padding: "0.6rem 1rem" }}>
+          Play One Question (I’ll Allow It)
+        </button>
+      )}
 
       <aside className={styles.rail} aria-label="Site navigation">
         <a className={styles.railMark} href="#home" aria-label="George Grissom home">GG</a>
@@ -509,6 +541,26 @@ export default function SiteShell({
                             : `Buy WAV · ${((track.purchasePriceCents || 200) / 100).toFixed(0)}`}
                         </button>
                       )
+                    )}
+                    {tipSku === ARTIST_RELEASE_SKU && track.purchaseSku === tipSku && !track.purchased && (
+                      <form style={{ gridColumn: "1 / -1", padding: "0.75rem", display: "grid", gap: "0.5rem" }}
+                        onSubmit={event => {
+                          event.preventDefault();
+                          if (parsedTip !== null) void startCheckout(tipSku, parsedTip);
+                        }}>
+                        <strong>Would you care to further support this artist?</strong>
+                        <p>Donate generously for additional bonus exclusive merch. Merch details and availability to be announced. Your tip is entirely optional.</p>
+                        <label>
+                          Artist tip (USD)
+                          <input aria-label="Optional artist tip in dollars" type="number" min="0" step="0.01" required value={tipAmount}
+                            onChange={event => setTipAmount(event.target.value)} />
+                        </label>
+                        <p>Track: $2.00 · Tip: ${parsedTip === null ? "—" : (parsedTip / 100).toFixed(2)} · Total before any applicable tax: ${parsedTip === null ? "—" : ((200 + parsedTip) / 100).toFixed(2)}</p>
+                        <button type="submit" disabled={parsedTip === null || checkoutSku === tipSku}>
+                          {parsedTip === 0 ? "Confirm $0 tip and continue" : "Confirm tip and continue"}
+                        </button>
+                        <button type="button" onClick={() => setTipSku(null)}>Cancel</button>
+                      </form>
                     )}
                   </div>
                 );
