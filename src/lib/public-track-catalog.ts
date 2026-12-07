@@ -1,3 +1,5 @@
+import { ARTIST_RELEASE_SLUG, ARTIST_RELEASE_TITLE } from "./artist-tip";
+
 export const PLAYER_SEASONS = [
   "Counterfist Archive",
   "From the Setlist",
@@ -21,6 +23,14 @@ export type PublicTrackSeed = {
 export const NAMECHEAP_AUDIO_BASE_URL = "https://georgegrissom.com/mp3";
 
 export const PUBLIC_TRACKS: PublicTrackSeed[] = [
+  {
+    slug: ARTIST_RELEASE_SLUG,
+    title: ARTIST_RELEASE_TITLE,
+    fileId: process.env.ONE_QUESTION_PREVIEW_DRIVE_FILE_ID || "",
+    seasons: ["From the Setlist", "A Taste For Crow"],
+    defaultPublic: false,
+    hostedFileName: "One Question (I’ll Allow It).mp3"
+  },
   {
     slug: "one-question",
     title: "One Question",
