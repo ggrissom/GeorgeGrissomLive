@@ -1,3 +1,6 @@
+import { artistReleaseConfig } from "./artist-release-config";
+import { ARTIST_RELEASE_TITLE, ARTIST_TRACK_PRICE_CENTS } from "./artist-tip";
+
 export type DigitalProductKind = "track" | "preorder" | "collection";
 
 export const DIGITAL_SALES_LIVE = true;
@@ -20,7 +23,26 @@ export type DigitalProduct = {
   disabledReason: string;
 };
 
+const release = artistReleaseConfig();
+
 const TRACK_PRODUCTS: DigitalProduct[] = [
+  {
+    sku: release.sku,
+    kind: "track",
+    title: ARTIST_RELEASE_TITLE,
+    priceCents: ARTIST_TRACK_PRICE_CENTS,
+    stripeProductId: release.productId,
+    stripePriceId: release.priceId,
+    stripePaymentLinkUrl: "",
+    enabled: release.enabled,
+    immediateDownload: true,
+    deliveryFormat: "wav",
+    trackSlug: release.slug,
+    wavDriveFileId: release.wavDriveFileId,
+    wavBlobPathname: release.wavBlobPathname,
+    wavFileName: "George Grissom - One Question (I’ll Allow It).wav",
+    disabledReason: "Awaiting verified release activation"
+  },
   {
     sku: "track:one-question",
     kind: "track",
