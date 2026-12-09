@@ -1,5 +1,5 @@
 import { artistReleaseConfig } from "./artist-release-config";
-import { ARTIST_RELEASE_TITLE, ARTIST_TRACK_PRICE_CENTS } from "./artist-tip";
+import { ARTIST_RELEASE_TITLE, ARTIST_TRACK_PRICE_CENTS } from "./artist-release";
 
 export type DigitalProductKind = "track" | "preorder" | "collection";
 

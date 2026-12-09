@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import Stripe from "stripe";
 import { artistReleaseConfig } from "../src/lib/artist-release-config";
-import { ARTIST_RELEASE_TITLE, ARTIST_TRACK_PRICE_CENTS } from "../src/lib/artist-tip";
+import { ARTIST_RELEASE_TITLE, ARTIST_TRACK_PRICE_CENTS } from "../src/lib/artist-release";
 import { streamPrivateDriveAudio } from "../src/lib/audio-storage";
 
 const prisma = new PrismaClient();
@@ -50,9 +50,9 @@ async function main() {
       price.currency !== "usd" || priceProductId !== release.productId) {
     throw new Error("Stripe base price is not the approved $2 USD one-time track price.");
   }
-  const [trackProduct, tipProduct] = await Promise.all([stripe.products.retrieve(release.productId), stripe.products.retrieve(release.tipProductId)]);
-  if (!("active" in trackProduct && trackProduct.active) || !("active" in tipProduct && tipProduct.active)) {
-    throw new Error("Stripe track or tip product is inactive.");
+  const trackProduct = await stripe.products.retrieve(release.productId);
+  if (!("active" in trackProduct && trackProduct.active)) {
+    throw new Error("Stripe track product is inactive.");
   }
   await verifiedBlob(release.wavBlobPathname, "audio/wav", "ONE_QUESTION_WAV_LOCAL_FILE", "ONE_QUESTION_WAV_DRIVE_FILE_ID", "ONE_QUESTION_WAV_SHA256");
   await verifiedBlob(release.playerBlobPathname, "audio/mpeg", "ONE_QUESTION_PREVIEW_LOCAL_FILE", "ONE_QUESTION_PREVIEW_DRIVE_FILE_ID", "ONE_QUESTION_PREVIEW_SHA256");

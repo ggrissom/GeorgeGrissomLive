@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { ensureVisitorId, getVisitorId, setVisitorCookie } from "@/lib/jukebox-access";
 import { DIGITAL_SALES_LIVE, digitalProductForSku, purchasableTrackForSlug } from "@/lib/digital-products";
 import { artistReleaseConfig } from "@/lib/artist-release-config";
-import { ARTIST_RELEASE_SKU, ARTIST_TRACK_PRICE_CENTS, validateArtistTip } from "@/lib/artist-tip";
+import { ARTIST_RELEASE_SKU, ARTIST_TRACK_PRICE_CENTS } from "@/lib/artist-release";
 
 function digitalCheckoutResponse(
   product: NonNullable<ReturnType<typeof digitalProductForSku>>,
@@ -24,15 +24,10 @@ function digitalCheckoutResponse(
 async function artistTrackCheckout(
   product: NonNullable<ReturnType<typeof digitalProductForSku>>,
   songId: string,
-  body: Record<string, unknown>,
   visitorId: string,
   existingVisitorId: string | null
 ) {
   const release = artistReleaseConfig();
-  const tip = validateArtistTip(body.artistTipCents, body.artistTipConfirmed);
-  if (tip === null) {
-    return NextResponse.json({ error: "Confirm a tip amount, including $0, to continue." }, { status: 400 });
-  }
   if (!release.enabled || !process.env.STRIPE_SECRET_KEY || product.stripePriceId !== release.priceId) {
     return NextResponse.json({ error: "Release checkout is not configured" }, { status: 503 });
   }
@@ -41,15 +36,9 @@ async function artistTrackCheckout(
   const site = process.env.NEXT_PUBLIC_SITE_URL || "https://georgegrissom.com";
   const metadata = {
     type: "song_download", sku: product.sku, songId, songSlug: product.trackSlug,
-    visitorId, artistTipCents: String(tip), basePriceCents: String(ARTIST_TRACK_PRICE_CENTS)
+    visitorId, basePriceCents: String(ARTIST_TRACK_PRICE_CENTS)
   };
-  const lineItems = [
-    { price: release.priceId, quantity: 1 },
-    ...(tip > 0 ? [{
-      price_data: { currency: "usd", product: release.tipProductId, unit_amount: tip },
-      quantity: 1
-    }] : [])
-  ];
+  const lineItems = [{ price: release.priceId, quantity: 1 }];
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
     client_reference_id: visitorId,
@@ -60,7 +49,7 @@ async function artistTrackCheckout(
     metadata
   });
   await prisma.payment.create({
-    data: { type: "song_download", amountCents: ARTIST_TRACK_PRICE_CENTS + tip, status: "created", stripeSessionId: session.id, metadata }
+    data: { type: "song_download", amountCents: ARTIST_TRACK_PRICE_CENTS, status: "created", stripeSessionId: session.id, metadata }
   });
   const response = NextResponse.json({ checkoutUrl: session.url });
   if (!existingVisitorId) setVisitorCookie(response, visitorId);
@@ -93,7 +82,7 @@ export async function POST(request: Request) {
       if (!song) return NextResponse.json({ error: "Song not found" }, { status: 404 });
       if (product.sku === ARTIST_RELEASE_SKU) {
         if (!song.isPublic || !song.publicShortlist) return NextResponse.json({ error: "Release not activated" }, { status: 409 });
-        return artistTrackCheckout(product, song.id, body, visitorId, existingVisitorId);
+        return artistTrackCheckout(product, song.id, visitorId, existingVisitorId);
       }
     }
     return digitalCheckoutResponse(product, visitorId, existingVisitorId);
@@ -113,7 +102,7 @@ export async function POST(request: Request) {
     }
     if (product.sku === ARTIST_RELEASE_SKU) {
       if (!song.isPublic || !song.publicShortlist) return NextResponse.json({ error: "Release not activated" }, { status: 409 });
-      return artistTrackCheckout(product, song.id, body, visitorId, existingVisitorId);
+      return artistTrackCheckout(product, song.id, visitorId, existingVisitorId);
     }
     return digitalCheckoutResponse(product, visitorId, existingVisitorId);
   }

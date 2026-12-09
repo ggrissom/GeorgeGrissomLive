@@ -1,4 +1,4 @@
-import { ARTIST_RELEASE_SLUG, ARTIST_RELEASE_TITLE } from "./artist-tip";
+import { ARTIST_RELEASE_SLUG, ARTIST_RELEASE_TITLE } from "./artist-release";
 
 export const PLAYER_SEASONS = [
   "Counterfist Archive",

@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import styles from "./record-site.module.css";
-import { ARTIST_RELEASE_SLUG, ARTIST_RELEASE_SKU, parseArtistTipAmount } from "@/lib/artist-tip";
+import { ARTIST_RELEASE_SLUG } from "@/lib/artist-release";
 
 type EventRow = {
   id: string;
@@ -93,11 +93,8 @@ export default function SiteShell({
   const [bookingStatus, setBookingStatus] = useState("");
   const [purchaseStatus, setPurchaseStatus] = useState("");
   const [checkoutSku, setCheckoutSku] = useState<string | null>(null);
-  const [tipSku, setTipSku] = useState<string | null>(null);
-  const [tipAmount, setTipAmount] = useState("0.00");
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const initialAutoplayAttempted = useRef(false);
-  const parsedTip = parseArtistTipAmount(tipAmount);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const autoplayAfterTrackChangeRef = useRef(false);
 
@@ -248,13 +245,7 @@ export default function SiteShell({
     activateAndPlay(index);
   }
 
-  async function startCheckout(sku: string, artistTipCents?: number) {
-    if (sku === ARTIST_RELEASE_SKU && artistTipCents === undefined) {
-      setTipSku(sku);
-      setTipAmount("0.00");
-      setPurchaseStatus("");
-      return;
-    }
+  async function startCheckout(sku: string) {
     setCheckoutSku(sku);
     setPurchaseStatus("");
 
@@ -262,10 +253,7 @@ export default function SiteShell({
       const response = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          sku,
-          ...(sku === ARTIST_RELEASE_SKU ? { artistTipCents, artistTipConfirmed: true } : {})
-        })
+        body: JSON.stringify({ sku })
       });
       const result = await response.json().catch(() => ({}));
 
@@ -541,26 +529,6 @@ export default function SiteShell({
                             : `Buy WAV · ${((track.purchasePriceCents || 200) / 100).toFixed(0)}`}
                         </button>
                       )
-                    )}
-                    {tipSku === ARTIST_RELEASE_SKU && track.purchaseSku === tipSku && !track.purchased && (
-                      <form style={{ gridColumn: "1 / -1", padding: "0.75rem", display: "grid", gap: "0.5rem" }}
-                        onSubmit={event => {
-                          event.preventDefault();
-                          if (parsedTip !== null) void startCheckout(tipSku, parsedTip);
-                        }}>
-                        <strong>Would you care to further support this artist?</strong>
-                        <p>Donate generously for additional bonus exclusive merch. Merch details and availability to be announced. Your tip is entirely optional.</p>
-                        <label>
-                          Artist tip (USD)
-                          <input aria-label="Optional artist tip in dollars" type="number" min="0" step="0.01" required value={tipAmount}
-                            onChange={event => setTipAmount(event.target.value)} />
-                        </label>
-                        <p>Track: $2.00 · Tip: ${parsedTip === null ? "—" : (parsedTip / 100).toFixed(2)} · Total before any applicable tax: ${parsedTip === null ? "—" : ((200 + parsedTip) / 100).toFixed(2)}</p>
-                        <button type="submit" disabled={parsedTip === null || checkoutSku === tipSku}>
-                          {parsedTip === 0 ? "Confirm $0 tip and continue" : "Confirm tip and continue"}
-                        </button>
-                        <button type="button" onClick={() => setTipSku(null)}>Cancel</button>
-                      </form>
                     )}
                   </div>
                 );
