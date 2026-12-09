@@ -20,3 +20,12 @@ test("download filenames cannot inject response headers", () => {
   assert.equal(headers["Content-Disposition"].includes("\n"), false);
   assert.equal(headers["Content-Disposition"].includes("X-Evil"), false);
 });
+
+test("Unicode WAV names produce valid HTTP responses and retain the official name", () => {
+  const name = "George Grissom - One Question (I’ll Allow It).wav";
+  const response = new Response("audio", { headers: wavDownloadHeaders(name, {}) });
+  const disposition = response.headers.get("Content-Disposition")!;
+  assert.match(disposition, /filename="George Grissom - One Question \(I'll Allow It\)\.wav"/);
+  const encoded = disposition.split("filename*=UTF-8''")[1];
+  assert.equal(decodeURIComponent(encoded), name);
+});
