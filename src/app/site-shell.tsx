@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import styles from "./record-site.module.css";
+import { ARTIST_RELEASE_SLUG } from "@/lib/artist-release";
 
 type EventRow = {
   id: string;
@@ -92,6 +93,8 @@ export default function SiteShell({
   const [bookingStatus, setBookingStatus] = useState("");
   const [purchaseStatus, setPurchaseStatus] = useState("");
   const [checkoutSku, setCheckoutSku] = useState<string | null>(null);
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
+  const initialAutoplayAttempted = useRef(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const autoplayAfterTrackChangeRef = useRef(false);
 
@@ -210,6 +213,18 @@ export default function SiteShell({
     audio.play().catch(() => setPlaying(false));
   }, [activeTrack, filter]);
 
+  useEffect(() => {
+    if (initialAutoplayAttempted.current || current?.slug !== ARTIST_RELEASE_SLUG || current.id !== defaultTrackId) return;
+    const audio = audioRef.current;
+    if (!audio || document.hidden) return;
+    initialAutoplayAttempted.current = true;
+    audio.volume = 0.5;
+    audio.play().catch(() => {
+      setPlaying(false);
+      setAutoplayBlocked(true);
+    });
+  }, [current, defaultTrackId]);
+
   function activateAndPlay(index: number) {
     if (index < 0 || index >= tracks.length) return;
 
@@ -262,7 +277,7 @@ export default function SiteShell({
   function togglePlay() {
     const audio = audioRef.current;
     if (!audio || filter === "Counterfist Archive" || !current) return;
-    if (audio.paused) audio.play().catch(() => setPlaying(false));
+    if (audio.paused) audio.play().then(() => setAutoplayBlocked(false)).catch(() => setPlaying(false));
     else audio.pause();
   }
 
@@ -335,6 +350,11 @@ export default function SiteShell({
           : undefined}
         preload="metadata"
       />
+      {autoplayBlocked && current?.slug === ARTIST_RELEASE_SLUG && !playing && (
+        <button type="button" onClick={togglePlay} aria-label="Play the new single" style={{ position: "fixed", bottom: "1rem", right: "1rem", zIndex: 50, padding: "0.6rem 1rem" }}>
+          Play One Question (I’ll Allow It)
+        </button>
+      )}
 
       <aside className={styles.rail} aria-label="Site navigation">
         <a className={styles.railMark} href="#home" aria-label="George Grissom home">GG</a>
