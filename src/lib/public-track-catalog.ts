@@ -22,6 +22,13 @@ export const NAMECHEAP_AUDIO_BASE_URL = "https://georgegrissom.com/mp3";
 
 export const PUBLIC_TRACKS: PublicTrackSeed[] = [
   {
+    slug: "how-dare-you",
+    title: "How Dare You",
+    fileId: "1czMYIcbwjhSzc0vAkIF6_4e0TklAQjR9",
+    seasons: ["A Taste For Crow"],
+    defaultPublic: true
+  },
+  {
     slug: "one-question",
     title: "One Question",
     fileId: "1r7oOGiQgoWqnAvHnlm2msOInZ78YnyOV",

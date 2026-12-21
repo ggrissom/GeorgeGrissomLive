@@ -75,7 +75,7 @@ export default async function Home() {
     : null;
 
   const configuredDefault = songs.find(song => sourceLinksObject(song.sourceLinks).publicPlayerDefault === true);
-  const fallbackDefault = songs.find(song => song.slug === "what-a-shame") || songs[0] || null;
+  const fallbackDefault = songs.find(song => song.slug === "how-dare-you") || songs[0] || null;
   const defaultTrackId = configuredDefault?.id || fallbackDefault?.id || null;
   const calendarIcalUrl = publicPerformanceCalendarIcalUrl();
   const calendarWebcalUrl = calendarIcalUrl.replace(/^https?:\/\//, "webcal://");

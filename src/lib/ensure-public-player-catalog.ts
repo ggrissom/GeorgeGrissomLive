@@ -56,7 +56,9 @@ export async function ensurePublicPlayerCatalog() {
       publicPlayerSeasons: hasPlayerSeasons
         ? sourceLinks.publicPlayerSeasons
         : seed.seasons,
-      publicPlayerConfigVersion: CONFIG_VERSION
+      publicPlayerConfigVersion: CONFIG_VERSION,
+      // George set How Dare You as the default song on Dec 21, 2026.
+      publicPlayerDefault: seed.slug === "how-dare-you"
     };
 
     if (!existing) {
@@ -81,6 +83,7 @@ export async function ensurePublicPlayerCatalog() {
       sourceLinks.fullMp3DriveFileId !== nextSourceLinks.fullMp3DriveFileId ||
       sourceLinks.hostedFileName !== nextSourceLinks.hostedFileName ||
       JSON.stringify(sourceLinks.publicPlayerSeasons) !== JSON.stringify(nextSourceLinks.publicPlayerSeasons) ||
+      sourceLinks.publicPlayerDefault !== nextSourceLinks.publicPlayerDefault ||
       configuredVersion < CONFIG_VERSION;
 
     if (configuredVersion >= CONFIG_VERSION && !needsSourceUpdate) {
