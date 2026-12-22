@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { request as httpsRequest } from "node:https";
 import { Readable } from "node:stream";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { prisma } from "@/lib/db";
 import { hostedTrackUrl, publicTrackForSlug } from "@/lib/public-track-catalog";
 import { isGoogleDriveAudioConfigured, readAudioFile } from "@/lib/audio-storage";
@@ -84,6 +86,44 @@ async function readNamecheapHostedFile(fileName: string, range: string | null) {
   return null;
 }
 
+
+async function readChunkedAudio(slug: string, range: string | null): Promise<Response | null> {
+  try {
+    const parts: string[] = [];
+    for (let i = 0; i < 16; i += 1) {
+      const file = path.join(process.cwd(), "private", "audio", "chunks", slug, `part-${String(i).padStart(2, "0")}.txt`);
+      try {
+        parts.push(await readFile(file, "utf8"));
+      } catch {
+        break;
+      }
+    }
+    if (!parts.length) return null;
+    const body = Buffer.from(parts.join(""), "base64");
+    const match = range ? /bytes=(\d+)-(\d*)/.exec(range) : null;
+    const headers = new Headers({
+      "Content-Type": "audio/mpeg",
+      "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
+      "Accept-Ranges": "bytes",
+      "X-Content-Type-Options": "nosniff"
+    });
+    if (match) {
+      const start = Number(match[1]);
+      const end = match[2] ? Math.min(Number(match[2]), body.length - 1) : body.length - 1;
+      if (start >= body.length) return new Response(null, { status: 416, headers });
+      const slice = body.subarray(start, end + 1);
+      headers.set("Content-Range", `bytes ${start}-${end}/${body.length}`);
+      headers.set("Content-Length", String(slice.length));
+      return new Response(slice, { status: 206, headers });
+    }
+    headers.set("Content-Length", String(body.length));
+    return new Response(body, { status: 200, headers });
+  } catch (error) {
+    console.error("Chunked player audio failed", { slug, error });
+    return null;
+  }
+}
+
 export async function GET(request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug: key } = await params;
 
@@ -138,11 +178,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
 
   if (seeded?.hostedFileName) {
     try {
-      return await streamPlayerAudio(seeded.slug, request.headers.get("range"));
+      const blobAudio = await streamPlayerAudio(seeded.slug, request.headers.get("range"));
+      if (blobAudio.status === 200 || blobAudio.status === 206) return blobAudio;
     } catch (error) {
       console.error("Vercel player audio failed", { slug: seeded.slug, error });
-      return NextResponse.json({ error: "Audio temporarily unavailable" }, { status: 503 });
     }
+    const chunked = await readChunkedAudio(seeded.slug, request.headers.get("range"));
+    if (chunked) return chunked;
   }
 
   if (hostedFileName) {

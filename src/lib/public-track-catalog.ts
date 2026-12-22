@@ -26,7 +26,8 @@ export const PUBLIC_TRACKS: PublicTrackSeed[] = [
     title: "How Dare You",
     fileId: "1czMYIcbwjhSzc0vAkIF6_4e0TklAQjR9",
     seasons: ["A Taste For Crow"],
-    defaultPublic: true
+    defaultPublic: true,
+    hostedFileName: "How Dare You.mp3"
   },
   {
     slug: "one-question",

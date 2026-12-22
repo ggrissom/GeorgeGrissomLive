@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { PUBLIC_TRACKS } from "@/lib/public-track-catalog";
 
-const CONFIG_VERSION = 2;
+const CONFIG_VERSION = 3;
 
 function normalizeSourceLinks(value: unknown) {
   if (value && typeof value === "object" && !Array.isArray(value)) {
@@ -50,9 +50,11 @@ export async function ensurePublicPlayerCatalog() {
       ...sourceLinks,
       // Seed missing delivery data, but never overwrite choices made in Admin.
       fullMp3DriveFileId: sourceLinks.fullMp3DriveFileId || seed.fileId,
-      hostedFileName: hasHostedFileName
-        ? sourceLinks.hostedFileName
-        : (seed.hostedFileName || null),
+      hostedFileName: configuredVersion < CONFIG_VERSION
+        ? (seed.hostedFileName || null)
+        : hasHostedFileName
+          ? sourceLinks.hostedFileName
+          : (seed.hostedFileName || null),
       publicPlayerSeasons: hasPlayerSeasons
         ? sourceLinks.publicPlayerSeasons
         : seed.seasons,
