@@ -87,8 +87,31 @@ async function readNamecheapHostedFile(fileName: string, range: string | null) {
 }
 
 
+const chunkCache = new Map<string, Buffer>();
+
 async function readChunkedAudio(slug: string, range: string | null): Promise<Response | null> {
   try {
+    const cached = chunkCache.get(slug);
+    if (cached) {
+      const headers = new Headers({
+        "Content-Type": "audio/mpeg",
+        "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800",
+        "Accept-Ranges": "bytes",
+        "X-Content-Type-Options": "nosniff"
+      });
+      const match = range ? /bytes=(\d+)-(\d*)/.exec(range) : null;
+      if (match) {
+        const start = Number(match[1]);
+        const end = match[2] ? Math.min(Number(match[2]), cached.length - 1) : cached.length - 1;
+        if (start >= cached.length) return new Response(null, { status: 416, headers });
+        const slice = cached.subarray(start, end + 1);
+        headers.set("Content-Range", `bytes ${start}-${end}/${cached.length}`);
+        headers.set("Content-Length", String(slice.length));
+        return new Response(slice, { status: 206, headers });
+      }
+      headers.set("Content-Length", String(cached.length));
+      return new Response(cached, { status: 200, headers });
+    }
     const parts: string[] = [];
     for (let i = 0; i < 16; i += 1) {
       const file = path.join(process.cwd(), "private", "audio", "chunks", slug, `part-${String(i).padStart(2, "0")}.txt`);
@@ -100,6 +123,7 @@ async function readChunkedAudio(slug: string, range: string | null): Promise<Res
     }
     if (!parts.length) return null;
     const body = Buffer.from(parts.join(""), "base64");
+    chunkCache.set(slug, body);
     const match = range ? /bytes=(\d+)-(\d*)/.exec(range) : null;
     const headers = new Headers({
       "Content-Type": "audio/mpeg",
@@ -177,14 +201,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   }
 
   if (seeded?.hostedFileName) {
+    const chunked = await readChunkedAudio(seeded.slug, request.headers.get("range"));
+    if (chunked) return chunked;
     try {
       const blobAudio = await streamPlayerAudio(seeded.slug, request.headers.get("range"));
       if (blobAudio.status === 200 || blobAudio.status === 206) return blobAudio;
     } catch (error) {
       console.error("Vercel player audio failed", { slug: seeded.slug, error });
     }
-    const chunked = await readChunkedAudio(seeded.slug, request.headers.get("range"));
-    if (chunked) return chunked;
   }
 
   if (hostedFileName) {
