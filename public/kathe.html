@@ -347,4 +347,18 @@ if(document.documentElement.lang==='es')main.textContent='🇺🇸';
 body{padding-bottom:52px}
 @media(max-width:560px){#player .t a{display:none}#ptime{display:none}}
 </style>
+<script>
+/* autoplay attempt: start One Question on load; if browser blocks sound, start on first interaction */
+(function(){
+const btn=document.getElementById('play'),audio=document.getElementById('track');
+let started=false;
+function tryStart(){if(started||!audio.paused)return;started=true;btn.click()}
+window.addEventListener('load',()=>setTimeout(tryStart,600));
+['pointerdown','keydown','touchstart'].forEach(ev=>document.addEventListener(ev,()=>{
+  if(audio.paused && !started){started=true;btn.click()}
+  else if(audio.paused && started && audio.currentTime===0){btn.click()}
+},{once:false,passive:true}));
+audio.addEventListener('play',()=>{started=true});
+})();
+</script>
 </body></html>
