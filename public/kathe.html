@@ -254,8 +254,8 @@ if(saved==='es')setLang('es');
 #player .t{font-size:.82rem;line-height:1.25}#player .t b{display:block;font-size:.9rem}
 #prog{width:110px;accent-color:#d96f32}#ptime{font-size:.75rem;opacity:.85;white-space:nowrap}
 @media(max-width:560px){#prog{display:none}}</style>
-<div id="player"><button id="play" aria-label="Play One Question (No Silence Between Us Remix) by A Taste For Crow">▶</button>
-<div class="t"><span>Listen while you browse</span><b>One Question (No Silence Between Us Remix) — A Taste For Crow (George Grissom)</b><a href="https://georgegrissom.com/" target="_blank" rel="noopener" style="color:#e8b04b;text-decoration:underline">Purchase the song</a></div>
+<div id="player"><button id="play" aria-label="Play One Question (instrumental) by A Taste For Crow">▶</button>
+<div class="t"><span>Listen while you browse</span><b>One Question <i>inst.</i> — A Taste For Crow</b><a href="https://georgegrissom.com/" target="_blank" rel="noopener" style="color:#e8b04b;text-decoration:underline">Purchase the song</a></div>
 <input id="prog" type="range" min="0" max="100" value="0" aria-label="Seek"><span id="ptime">0:00 / 3:14</span></div>
 <audio id="track" preload="none"></audio>
 <script>
@@ -333,4 +333,18 @@ document.addEventListener('click',e=>{if(!lang.contains(e.target)){lang.classLis
 if(document.documentElement.lang==='es')main.textContent='🇺🇸';
 })();
 </script>
+
+<style>
+/* bottom-docked player frame */
+#player{left:0;right:0;top:auto;bottom:0;transform:none;flex-direction:row;width:auto;max-width:none;border-radius:0;padding:.35rem .8rem;gap:.7rem;min-height:46px}
+#play{width:36px;height:36px;flex:none}
+#player .t{writing-mode:horizontal-tb;transform:none;max-height:none;overflow:visible;text-align:left;white-space:nowrap}
+#player .t b{font-size:.85rem}
+#player .t a{font-size:.75rem;margin-inline-start:.6rem}
+#prog{display:block;flex:1;width:auto;transform:none;margin:0;min-width:40px}
+#ptime{writing-mode:horizontal-tb;transform:none;font-size:.72rem}
+#lang{bottom:58px}
+body{padding-bottom:52px}
+@media(max-width:560px){#player .t a{display:none}#ptime{display:none}}
+</style>
 </body></html>
