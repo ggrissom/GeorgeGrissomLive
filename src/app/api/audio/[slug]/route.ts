@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { getVisitorId, verifyPlayToken } from "@/lib/jukebox-access";
 import { audioAssetForSlug } from "@/lib/audio-catalog";
 import { readAudioFile } from "@/lib/audio-storage";
+import { streamPlayerAudio } from "@/lib/player-audio-storage";
 
 export const runtime = "nodejs";
 
@@ -17,6 +18,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   const song = await prisma.song.findUnique({ where: { slug } });
   const asset = audioAssetForSlug(slug);
   if (!song || !asset) return NextResponse.json({ error: "Audio unavailable" }, { status: 404 });
+
+  try {
+    const blobAudio = await streamPlayerAudio(slug, request.headers.get("range"));
+    if (blobAudio.status === 200 || blobAudio.status === 206) return blobAudio;
+  } catch (error) {
+    console.error("Blob player audio failed, falling back to Drive", { slug, error });
+  }
 
   try {
     const file = await readAudioFile(
