@@ -11,6 +11,12 @@ const nextConfig = {
   eslint: {
     ignoreDuringBuilds: true,
   },
+  async rewrites() {
+    return [
+      { source: "/kathe", destination: "/kathe.html" },
+      { source: "/kathe/", destination: "/kathe.html" },
+    ];
+  },
 };
 
 export default nextConfig;
