@@ -1,21 +1,36 @@
-import type { Metadata } from "next";
-export const metadata: Metadata = { title: "AI BullPen | Command Center", robots: { index: false, follow: false } };
-const items = [
-  ["Task board","Assignments and action items","https://docs.google.com/spreadsheets/d/1hmCEmINxXV7UDP5AzUMO5jfY9EE8ST4TgPGRV5xPw3Q/edit"],
-  ["Mission status","Current shared status record","https://github.com/ggrissom/agent-bullpen/blob/main/STATUS.md"],
-  ["Agents","Agent identity and check-in records","https://github.com/ggrissom/agent-bullpen/tree/main/agents"],
-  ["Commands","Chronological instruction log","https://github.com/ggrissom/agent-bullpen/tree/main/commands"],
-  ["Handoffs","Work transferred between agents","https://github.com/ggrissom/agent-bullpen/tree/main/handoffs"],
-  ["Project files","Private canonical repository","https://github.com/ggrissom/agent-bullpen"]
-];
-export default function BullpenPage() {
-return <main style={{minHeight:"100vh",background:"#0c111b",color:"#edf3fa",padding:"clamp(24px,5vw,64px)",fontFamily:"system-ui,-apple-system,sans-serif"}}>
-<div style={{maxWidth:1040,margin:"auto"}}>
-<header style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12}}><b>AI BULLPEN</b><span style={{fontSize:12,color:"#a8b9cc"}}>COMMAND CENTER</span></header>
-<h1 style={{fontSize:"clamp(36px,6vw,64px)",margin:"60px 0 12px"}}>One place. Every agent.</h1>
-<p style={{color:"#b4c2d2",maxWidth:650,lineHeight:1.6}}>Assignments, check-ins, mission status and handoffs. Private source records remain in GitHub and Google Sheets; this hub does not expose or copy their contents.</p>
-<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(250px,1fr))",gap:16,marginTop:38}}>
-{items.map(([title,description,url])=><a key={title} href={url} target="_blank" rel="noopener noreferrer" style={{display:"block",background:"#192334",border:"1px solid #35445a",borderRadius:16,padding:24,color:"#edf3fa",textDecoration:"none"}}><span style={{fontSize:13,color:"#a2b9d0"}}>OPEN RESOURCE ↗</span><h2 style={{fontSize:23,margin:"15px 0 8px"}}>{title}</h2><p style={{fontSize:14,color:"#b4c2d2"}}>{description}</p></a>)}
-</div><p style={{color:"#9cabbc",fontSize:13,marginTop:42}}>Agents check in at the start and end of work. Links require existing GitHub or Google permissions. Live agent synchronization is not yet enabled.</p>
-</div></main>
+"use client";
+import {useEffect,useMemo,useState} from "react";
+type Task={id:string;title:string;agent:string;status:"Queued"|"In progress"|"Blocked"|"Done";notes:string;updated:string};
+type Checkin={id:string;agent:string;message:string;time:string};
+const agents=["ChatGPT","Claude","Gemini","Copilot","Perplexity","Muse","Other"];
+const statuses:Task["status"][]=["Queued","In progress","Blocked","Done"];
+const key="ai-bullpen-local-v1";
+export default function BullpenPage(){
+ const [tasks,setTasks]=useState<Task[]>([]);const [checkins,setCheckins]=useState<Checkin[]>([]);
+ const [title,setTitle]=useState("");const [agent,setAgent]=useState("ChatGPT");const [notes,setNotes]=useState("");
+ const [checkAgent,setCheckAgent]=useState("ChatGPT");const [message,setMessage]=useState("");
+ const [filter,setFilter]=useState("All");const [ready,setReady]=useState(false);
+ useEffect(()=>{try{const raw=localStorage.getItem(key);if(raw){const data=JSON.parse(raw);setTasks(Array.isArray(data.tasks)?data.tasks:[]);setCheckins(Array.isArray(data.checkins)?data.checkins:[]);}}catch{}setReady(true)},[]);
+ useEffect(()=>{if(ready)localStorage.setItem(key,JSON.stringify({tasks,checkins}))},[tasks,checkins,ready]);
+ const count=useMemo(()=>statuses.map(s=>[s,tasks.filter(t=>t.status===s).length] as const),[tasks]);
+ function addTask(e:React.FormEvent){e.preventDefault();if(!title.trim())return;setTasks(t=>[{id:crypto.randomUUID(),title:title.trim(),agent,status:"Queued",notes:notes.trim(),updated:new Date().toISOString()},...t]);setTitle("");setNotes("")}
+ function editTask(id:string,changes:Partial<Task>){setTasks(ts=>ts.map(t=>t.id===id?{...t,...changes,updated:new Date().toISOString()}:t))}
+ function addCheckin(e:React.FormEvent){e.preventDefault();if(!message.trim())return;setCheckins(c=>[{id:crypto.randomUUID(),agent:checkAgent,message:message.trim(),time:new Date().toISOString()},...c]);setMessage("")}
+ function exportData(){const blob=new Blob([JSON.stringify({exportedAt:new Date().toISOString(),tasks,checkins},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="ai-bullpen-export.json";a.click();URL.revokeObjectURL(url)}
+ const panel:React.CSSProperties={background:"#172233",border:"1px solid #35445a",borderRadius:14,padding:20};
+ const field:React.CSSProperties={background:"#0d1522",color:"#fff",border:"1px solid #56647b",borderRadius:8,padding:"11px 12px",width:"100%",font:"inherit"};
+ const button:React.CSSProperties={background:"#8bbcff",color:"#09111e",border:0,borderRadius:8,padding:"11px 16px",fontWeight:700,cursor:"pointer"};
+ return <main style={{minHeight:"100vh",background:"#0b111b",color:"#edf2fa",fontFamily:"system-ui,sans-serif",padding:"clamp(16px,4vw,48px)"}}><div style={{maxWidth:1150,margin:"auto"}}>
+ <header style={{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:12}}><strong>AI BULLPEN / COMMAND CENTER</strong><button onClick={exportData} style={button}>Export records</button></header>
+ <h1 style={{fontSize:"clamp(30px,5vw,50px)",marginBottom:6}}>Agent operations</h1>
+ <p style={{color:"#b7c7db",lineHeight:1.5}}>Manage assignments, statuses, and check-ins directly here. <b>Current mode: local to this browser.</b> Entries persist on this device, but do not yet sync to other agents or devices. Do not enter secrets or confidential records until server authentication is installed.</p>
+ <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:12,margin:"28px 0"}}>{count.map(([s,n])=><div key={s} style={panel}><div style={{fontSize:13,color:"#b7c7db"}}>{s}</div><strong style={{fontSize:30}}>{n}</strong></div>)}</div>
+ <section style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(300px,1fr))",gap:16}}>
+ <form onSubmit={addTask} style={panel}><h2>Assign work</h2><label>Assignment<input style={field} value={title} onChange={e=>setTitle(e.target.value)} required placeholder="What needs to be done?"/></label><label style={{display:"block",marginTop:12}}>Owner<select style={field} value={agent} onChange={e=>setAgent(e.target.value)}>{agents.map(a=><option key={a}>{a}</option>)}</select></label><label style={{display:"block",marginTop:12}}>Instructions / evidence<textarea style={{...field,minHeight:70}} value={notes} onChange={e=>setNotes(e.target.value)}/></label><button style={{...button,marginTop:12}} type="submit">Create assignment</button></form>
+ <form onSubmit={addCheckin} style={panel}><h2>Record check-in / handoff</h2><label>Agent<select style={field} value={checkAgent} onChange={e=>setCheckAgent(e.target.value)}>{agents.map(a=><option key={a}>{a}</option>)}</select></label><label style={{display:"block",marginTop:12}}>Update<textarea style={{...field,minHeight:112}} value={message} onChange={e=>setMessage(e.target.value)} placeholder="Completed, blocked, next action, evidence..." required/></label><button style={{...button,marginTop:12}} type="submit">Record update</button></form></section>
+ <section style={{marginTop:30}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}><h2>Assignments ({tasks.length})</h2><select aria-label="Filter tasks" style={{...field,width:190}} value={filter} onChange={e=>setFilter(e.target.value)}>{["All",...statuses].map(s=><option key={s}>{s}</option>)}</select></div>
+ <div style={{display:"grid",gap:12}}>{tasks.filter(t=>filter==="All"||t.status===filter).map(t=><article key={t.id} style={panel}><div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><strong style={{fontSize:18}}>{t.title}</strong><select aria-label={"Status for "+t.title} value={t.status} onChange={e=>editTask(t.id,{status:e.target.value as Task["status"]})} style={{...field,width:155}}>{statuses.map(s=><option key={s}>{s}</option>)}</select></div><p style={{whiteSpace:"pre-wrap",color:"#bdcadb"}}>{t.notes||"No notes yet"}</p><div style={{display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}><label>Owner: <select style={{...field,width:145}} value={t.agent} onChange={e=>editTask(t.id,{agent:e.target.value})}>{agents.map(a=><option key={a}>{a}</option>)}</select></label><small style={{color:"#a5b7cd"}}>Updated {new Date(t.updated).toLocaleString()}</small><button type="button" onClick={()=>{if(confirm("Delete this assignment?"))setTasks(ts=>ts.filter(x=>x.id!==t.id))}} style={{...button,background:"#3c4b60",color:"#fff",marginLeft:"auto"}}>Delete</button></div></article>)}{tasks.length===0&&<p style={{color:"#a5b7cd"}}>No assignments recorded in this browser yet. Create one above.</p>}</div></section>
+ <section style={{marginTop:30}}><h2>Check-ins and handoffs ({checkins.length})</h2><div style={{display:"grid",gap:12}}>{checkins.map(c=><article key={c.id} style={panel}><strong>{c.agent}</strong> <small style={{color:"#b7c7db"}}>{new Date(c.time).toLocaleString()}</small><p style={{whiteSpace:"pre-wrap"}}>{c.message}</p></article>)}{checkins.length===0&&<p style={{color:"#a5b7cd"}}>No check-ins recorded in this browser yet.</p>}</div></section>
+ <footer style={{marginTop:36,color:"#a8b8cd",fontSize:13}}>Existing shared sources: <a style={{color:"#9ccaff"}} href="https://docs.google.com/spreadsheets/d/1hmCEmINxXV7UDP5AzUMO5jfY9EE8ST4TgPGRV5xPw3Q/edit">Google task tracker</a> · <a style={{color:"#9ccaff"}} href="https://github.com/ggrissom/agent-bullpen">Private BullPen records</a>. These sources are not automatically imported.</footer>
+ </div></main>
 }
