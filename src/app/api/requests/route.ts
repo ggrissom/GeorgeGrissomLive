@@ -8,15 +8,18 @@ export async function GET(request: Request) {
   if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const requests = await prisma.request.findMany({
     include: { song: true, event: true },
-    orderBy: [{ status: "asc" }, { priorityScore: "desc" }, { createdAt: "asc" }]
+    orderBy: [{ status: "asc" }, { tipAmountCents: "desc" }, { createdAt: "asc" }]
   });
-  return NextResponse.json(requests);
+  const withPriority = requests.map((r) => ({
+    ...r,
+    priorityScore: r.tipAmountCents + (r.promoteUrl ? 500 : 0)
+  }));
+  return NextResponse.json(withPriority);
 }
 
 export async function POST(request: Request) {
   const body = await request.json();
   const tipAmountCents = Math.max(0, Number(body.tipAmountCents || 0));
-  const priorityScore = tipAmountCents + (body.promoteUrl ? 500 : 0);
 
   const created = await prisma.request.create({
     data: {
@@ -26,7 +29,7 @@ export async function POST(request: Request) {
       requesterName: body.requesterName || null,
       message: body.message || null,
       tipAmountCents,
-      priorityScore,
+      promoteUrl: body.promoteUrl || null,
       paymentStatus: process.env.STRIPE_SECRET_KEY && tipAmountCents > 0 ? "pending_stripe" : "manual_or_demo"
     }
   });
