@@ -33,7 +33,9 @@ type AlbumPreorder = {
   priceCents: number;
   enabled: boolean;
   purchased: boolean;
+  includedTrackSkus?: string[];
 };
+type CartItem = { sku: string; title: string; priceCents: number; kind: string };
 
 type SiteContent = {
   heroLead: string;
@@ -94,6 +96,50 @@ export default function SiteShell({
   const [bookingStatus, setBookingStatus] = useState("");
   const [purchaseStatus, setPurchaseStatus] = useState("");
   const [checkoutSku, setCheckoutSku] = useState<string | null>(null);
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [cartNotice, setCartNotice] = useState("");
+  useEffect(() => {
+    try { const saved = JSON.parse(localStorage.getItem("gg_cart") || "[]"); if (Array.isArray(saved)) setCart(saved); } catch {}
+  }, []);
+  useEffect(() => { try { localStorage.setItem("gg_cart", JSON.stringify(cart)); } catch {} }, [cart]);
+  const cartTotal = cart.reduce((sum, item) => sum + item.priceCents, 0);
+  const inCart = (sku: string) => cart.some(item => item.sku === sku);
+  function addToCart(item: CartItem) {
+    if (inCart(item.sku)) { setCartNotice(`${item.title} is already in your cart.`); setCartOpen(true); return; }
+    const album = albumPreorder && inCart(albumPreorder.sku) ? albumPreorder : null;
+    if (album && (album.includedTrackSkus || []).includes(item.sku)) {
+      setCartNotice(`⚠ ${album.title} already includes ${item.title} — not added, so you don't pay twice.`);
+      setCartOpen(true); return;
+    }
+    let next = [...cart, item];
+    if (albumPreorder && item.sku === albumPreorder.sku) {
+      const included = albumPreorder.includedTrackSkus || [];
+      const removed = next.filter(i => included.includes(i.sku));
+      if (removed.length) {
+        next = next.filter(i => !included.includes(i.sku));
+        setCartNotice(`⚠ Album includes ${removed.map(i => i.title).join(", ")} — removed the single${removed.length>1?"s":""} so you don't pay twice.`);
+      } else setCartNotice("");
+    } else setCartNotice("");
+    setCart(next); setCartOpen(true);
+  }
+  function removeFromCart(sku: string) { setCart(cart.filter(item => item.sku !== sku)); }
+  async function checkoutCart() {
+    if (!cart.length) return;
+    setCheckoutSku("cart"); setPurchaseStatus("");
+    try {
+      const response = await fetch("/api/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ skus: cart.map(i => i.sku) }) });
+      const result = await response.json().catch(() => ({}));
+      if (response.ok && result.checkoutUrl) { window.location.assign(result.checkoutUrl); return; }
+      setPurchaseStatus(result.error || "Checkout could not be started.");
+    } catch { setPurchaseStatus("Checkout could not be started."); }
+    finally { setCheckoutSku(null); }
+  }
+  const artwork = (title: string) => {
+    let h = 0; for (const c of title) h = (h * 31 + c.charCodeAt(0)) % 360;
+    return { background: `linear-gradient(135deg,hsl(${h} 75% 42%),hsl(${(h+70)%360} 80% 24%))` };
+  };
+  const initials = (title: string) => title.split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase();
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const autoplayAfterTrackChangeRef = useRef(false);
 
@@ -408,6 +454,9 @@ export default function SiteShell({
           <a href="#booking" title="Booking">＋</a>
           <a href="#story" title="Story">◇</a>
         </nav>
+        <button type="button" className={styles.cartRailButton} onClick={() => setCartOpen(true)} aria-label={`Open cart, ${cart.length} items`}>
+          🛒{cart.length > 0 && <span className={styles.cartBadge}>{cart.length}</span>}
+        </button>
       </aside>
 
       <main className={styles.main}>
@@ -454,23 +503,25 @@ export default function SiteShell({
           </div>
 
           {filter !== "Counterfist Archive" && albumPreorder && (
-            <div className={styles.digitalOffer}>
+            <div className={`${styles.purchaseCard} ${inCart(albumPreorder.sku) ? styles.purchaseCardAdded : ""}`}>
+              <div className={styles.cardArtwork} style={artwork(albumPreorder.title)} aria-hidden="true"><span>{initials(albumPreorder.title)}</span><small>♪ ALBUM</small></div>
               <div>
-                <span>DIGITAL PRE-ORDER</span>
+                <span>DIGITAL PRE-ORDER · COMPLETE ALBUM</span>
                 <strong>{albumPreorder.title}</strong>
-                <p>Pre-order the finished mastered album for ${(albumPreorder.priceCents / 100).toFixed(0)}. Individual approved songs are available below as full-resolution WAV downloads.</p>
+                <p>Pre-order the finished mastered album. Includes the individual songs below — adding the album removes those singles from your cart so you never pay twice.</p>
+                <b className={styles.cardPrice}>${(albumPreorder.priceCents / 100).toFixed(2)}</b>
               </div>
               {albumPreorder.purchased ? (
                 <span className={styles.preorderConfirmed}>Pre-ordered ✓</span>
+              ) : inCart(albumPreorder.sku) ? (
+                <div className={styles.cardActions}>
+                  <span className={styles.addedIndicator}>✓ Added to Cart</span>
+                  <button type="button" className={styles.removeButton} onClick={() => removeFromCart(albumPreorder.sku)}>Remove</button>
+                </div>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => startCheckout(albumPreorder.sku)}
-                  disabled={!albumPreorder.enabled || checkoutSku === albumPreorder.sku}
-                >
-                  {checkoutSku === albumPreorder.sku
-                    ? "Opening checkout…"
-                    : `Pre-order · ${(albumPreorder.priceCents / 100).toFixed(0)}`}
+                <button type="button" className={styles.addCartButton} disabled={!albumPreorder.enabled}
+                  onClick={() => addToCart({ sku: albumPreorder.sku, title: albumPreorder.title, priceCents: albumPreorder.priceCents, kind: "album" })}>
+                  🛒 Add to Cart
                 </button>
               )}
             </div>
@@ -482,9 +533,12 @@ export default function SiteShell({
                 <strong>Store Test</strong>
                 <p>Checkout test only — not a song, no download. $0.50.</p>
               </div>
-              <button type="button" onClick={() => startCheckout("store-test")} disabled={checkoutSku === "store-test"}>
-                {checkoutSku === "store-test" ? "Opening checkout…" : "Store Test · $0.50"}
-              </button>
+              {inCart("store-test") ? (
+                <div className={styles.cardActions}><span className={styles.addedIndicator}>✓ Added to Cart</span>
+                <button type="button" className={styles.removeButton} onClick={() => removeFromCart("store-test")}>Remove</button></div>
+              ) : (
+                <button type="button" className={styles.addCartButton} onClick={() => addToCart({ sku: "store-test", title: "Store Test", priceCents: 50, kind: "test" })}>🛒 Add to Cart · $0.50</button>
+              )}
             </div>
           )}
           {purchaseStatus && <p className={styles.purchaseStatus}>{purchaseStatus}</p>}
@@ -560,8 +614,9 @@ export default function SiteShell({
                       .map(season => season === "From the Setlist" ? "SETLIST" : "CROW")
                       .join(" / ");
                 return (
-                  <div key={track.id} className={styles.trackPurchaseRow}>
+                  <div key={track.id} className={`${styles.trackPurchaseRow} ${track.purchaseSku && inCart(track.purchaseSku) ? styles.purchaseCardAdded : ""}`}>
                     <button className={selected ? styles.trackActive : styles.track} onClick={() => selectTrack(track)}>
+                      <span className={styles.trackArtwork} style={artwork(track.title)} aria-hidden="true">{initials(track.title)}</span>
                       <span className={styles.trackIndex}>{String(visibleIndex + 1).padStart(2, "0")}</span>
                       <span className={styles.trackTitle}>{track.title}</span>
                       <span className={styles.trackEra}>{tag}</span>
@@ -571,16 +626,18 @@ export default function SiteShell({
                         <a className={styles.buyWav} href={`/api/download/${encodeURIComponent(track.slug)}`}>
                           Download WAV
                         </a>
+                      ) : inCart(track.purchaseSku) ? (
+                        <div className={styles.cardActions}>
+                          <span className={styles.addedIndicator}>✓ Added to Cart</span>
+                          <button type="button" className={styles.removeButton} onClick={() => removeFromCart(track.purchaseSku!)}>Remove</button>
+                        </div>
                       ) : (
                         <button
                           type="button"
-                          className={styles.buyWav}
-                          onClick={() => startCheckout(track.purchaseSku!)}
-                          disabled={checkoutSku === track.purchaseSku}
+                          className={styles.addCartButton}
+                          onClick={() => addToCart({ sku: track.purchaseSku!, title: track.title, priceCents: track.purchasePriceCents || 200, kind: "track" })}
                         >
-                          {checkoutSku === track.purchaseSku
-                            ? "Opening…"
-                            : `Buy WAV · ${((track.purchasePriceCents || 200) / 100).toFixed(0)}`}
+                          🛒 Add to Cart · ${((track.purchasePriceCents || 200) / 100).toFixed(2)}
                         </button>
                       )
                     )}
@@ -741,6 +798,41 @@ export default function SiteShell({
           <small>© {new Date().getFullYear()} George Grissom</small>
         </footer>
       </main>
+
+      <button type="button" className={styles.cartFab} onClick={() => setCartOpen(true)} aria-label={`Open cart, ${cart.length} items, total $${(cartTotal/100).toFixed(2)}`}>
+        🛒 Cart{cart.length > 0 && <span className={styles.cartBadge}>{cart.length}</span>}{cart.length > 0 && <b>${(cartTotal/100).toFixed(2)}</b>}
+      </button>
+      {cartOpen && (
+        <div className={styles.cartOverlay} role="dialog" aria-modal="true" aria-label="Shopping cart" onClick={() => setCartOpen(false)}>
+          <aside className={styles.cartPanel} onClick={event => event.stopPropagation()}>
+            <header><h2>🛒 Your Cart ({cart.length})</h2>
+              <button type="button" className={styles.cartClose} onClick={() => setCartOpen(false)} aria-label="Close cart">✕</button></header>
+            {cartNotice && <p className={styles.cartNotice} role="status">{cartNotice}</p>}
+            {cart.length === 0 ? <p className={styles.cartEmpty}>Your cart is empty. Add a song or the album and check out once for everything.</p> : (
+              <ul className={styles.cartItems}>
+                {cart.map(item => (
+                  <li key={item.sku}>
+                    <span className={styles.trackArtwork} style={artwork(item.title)} aria-hidden="true">{initials(item.title)}</span>
+                    <div><strong>{item.title}</strong><small>{item.kind === "album" ? "Complete album pre-order" : item.kind === "test" ? "Checkout test" : "Lossless WAV download"}</small></div>
+                    <b>${(item.priceCents/100).toFixed(2)}</b>
+                    <button type="button" className={styles.removeButton} onClick={() => removeFromCart(item.sku)} aria-label={`Remove ${item.title} from cart`}>Remove</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className={styles.cartTotal}><span>Total</span><strong>${(cartTotal/100).toFixed(2)}</strong></div>
+            {purchaseStatus && <p className={styles.cartNotice} role="alert">{purchaseStatus}</p>}
+            <button type="button" className={styles.checkoutButton} disabled={!cart.length || checkoutSku === "cart"} onClick={checkoutCart}>
+              {checkoutSku === "cart" ? "Opening secure checkout…" : `Checkout · $${(cartTotal/100).toFixed(2)}`}
+            </button>
+            <div className={styles.cartFooterButtons}>
+              <button type="button" onClick={() => setCartOpen(false)}>Continue Shopping</button>
+              <button type="button" className={styles.removeButton} disabled={!cart.length} onClick={() => { setCart([]); setCartNotice(""); }}>Clear Cart</button>
+            </div>
+            <small className={styles.cartFine}>One secure Stripe payment for everything in the cart. Apple Pay and cards accepted.</small>
+          </aside>
+        </div>
+      )}
 
       {filter !== "Counterfist Archive" && current && visibleTracks.length > 0 && (
         <div className={styles.player} aria-label="Music player">

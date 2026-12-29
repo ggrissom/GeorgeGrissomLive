@@ -70,7 +70,8 @@ export default async function Home() {
         title: albumProduct.title,
         priceCents: albumProduct.priceCents,
         enabled: DIGITAL_SALES_LIVE && albumProduct.enabled,
-        purchased: albumPreorderPurchased
+        purchased: albumPreorderPurchased,
+        includedTrackSkus: albumProduct.includedTrackSkus || []
       }
     : null;
 

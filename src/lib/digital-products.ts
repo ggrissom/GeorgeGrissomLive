@@ -18,6 +18,7 @@ export type DigitalProduct = {
   wavBlobPathname: string;
   wavFileName: string;
   disabledReason: string;
+  includedTrackSkus?: string[];
 };
 
 const TRACK_PRODUCTS: DigitalProduct[] = [
@@ -177,7 +178,8 @@ export const DIGITAL_PRODUCTS: DigitalProduct[] = [
     wavDriveFileId: "",
     wavBlobPathname: "",
     wavFileName: "",
-    disabledReason: ""
+    disabledReason: "",
+    includedTrackSkus: TRACK_PRODUCTS.map(product => product.sku)
   },
   {
     sku: "early-10-track-collection",
@@ -206,4 +208,51 @@ export function purchasableTrackForSlug(slug: string | null | undefined) {
 export function digitalProductForSku(sku: string | null | undefined) {
   if (!sku) return null;
   return DIGITAL_PRODUCTS.find(product => product.sku === sku) || null;
+}
+
+export type CartValidation = {
+  ok: boolean;
+  products: DigitalProduct[];
+  totalCents: number;
+  errors: string[];
+  warnings: string[];
+};
+
+/** Server-side cart validation: dedupe, enabled-only, overlap warnings. Prices always come from this catalog. */
+export function validateCart(skus: unknown): CartValidation {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  if (!Array.isArray(skus) || skus.length === 0) {
+    return { ok: false, products: [], totalCents: 0, errors: ["Cart is empty"], warnings };
+  }
+  const seen = new Set<string>();
+  const products: DigitalProduct[] = [];
+  for (const raw of skus) {
+    const sku = typeof raw === "string" ? raw : "";
+    if (!sku || seen.has(sku)) {
+      if (sku) warnings.push(`Duplicate item removed: ${sku}`);
+      continue;
+    }
+    seen.add(sku);
+    const product = digitalProductForSku(sku);
+    if (!product) { errors.push(`Unknown product: ${sku}`); continue; }
+    if (!product.enabled) { errors.push(product.disabledReason || `${product.title} is not available yet`); continue; }
+    if (!product.stripePriceId) { errors.push(`${product.title} checkout is not configured`); continue; }
+    products.push(product);
+  }
+  for (const product of products) {
+    for (const included of product.includedTrackSkus || []) {
+      if (seen.has(included)) {
+        const track = digitalProductForSku(included);
+        warnings.push(`${product.title} already includes ${track?.title || included} — remove the single to avoid paying twice.`);
+      }
+    }
+  }
+  return {
+    ok: errors.length === 0 && products.length > 0,
+    products,
+    totalCents: products.reduce((sum, p) => sum + p.priceCents, 0),
+    errors,
+    warnings
+  };
 }

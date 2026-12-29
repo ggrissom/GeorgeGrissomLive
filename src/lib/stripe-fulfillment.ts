@@ -37,38 +37,26 @@ export async function fulfillCheckoutSession(session: CheckoutSessionLike) {
     });
   }
 
-  if (metadata.type === "song_download") {
+  const cartSkus = (metadata.skus || metadata.sku || "")
+    .split(",").map(sku => sku.trim()).filter(Boolean);
+  const isDigital = metadata.type === "song_download" || metadata.type === "digital_cart" || metadata.type === "digital_product";
+  if (isDigital && cartSkus.length > 0) {
     if (!visitorId) {
       return { fulfilled: false, reason: "missing_visitor_reference" as const };
     }
-
-    const product = digitalProductForSku(metadata.sku);
-    const songSlug = metadata.songSlug || product?.trackSlug || "";
-    const song = metadata.songId
-      ? await prisma.song.findUnique({ where: { id: metadata.songId } })
-      : songSlug
-        ? await prisma.song.findUnique({ where: { slug: songSlug } })
-        : null;
-
-    if (!song) {
-      return { fulfilled: false, reason: "missing_song_metadata" as const };
+    for (const sku of cartSkus) {
+      const product = digitalProductForSku(sku);
+      if (!product || product.kind !== "track" || !product.immediateDownload) continue;
+      const song = await prisma.song.findUnique({ where: { slug: product.trackSlug } });
+      if (!song) continue;
+      // One session can grant many songs; suffix keeps stripeSessionId unique per song.
+      const sessionKey = cartSkus.length > 1 ? `${session.id}:${product.trackSlug}` : session.id;
+      await prisma.songPurchase.upsert({
+        where: { visitorId_songId: { visitorId, songId: song.id } },
+        update: { stripeSessionId: sessionKey, amountCents: product.priceCents, customerEmail: session.customer_details?.email || null },
+        create: { visitorId, songId: song.id, stripeSessionId: sessionKey, amountCents: product.priceCents, customerEmail: session.customer_details?.email || null }
+      });
     }
-
-    await prisma.songPurchase.upsert({
-      where: { visitorId_songId: { visitorId, songId: song.id } },
-      update: {
-        stripeSessionId: session.id,
-        amountCents: Number(session.amount_total || product?.priceCents || 200),
-        customerEmail: session.customer_details?.email || null
-      },
-      create: {
-        visitorId,
-        songId: song.id,
-        stripeSessionId: session.id,
-        amountCents: Number(session.amount_total || product?.priceCents || 200),
-        customerEmail: session.customer_details?.email || null
-      }
-    });
   }
 
   if (metadata.requestId) {

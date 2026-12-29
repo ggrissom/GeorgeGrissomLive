@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { ensureVisitorId, getVisitorId, setVisitorCookie } from "@/lib/jukebox-access";
-import { DIGITAL_SALES_LIVE, digitalProductForSku, purchasableTrackForSlug } from "@/lib/digital-products";
+import { DIGITAL_SALES_LIVE, digitalProductForSku, purchasableTrackForSlug, validateCart } from "@/lib/digital-products";
 
 function digitalCheckoutResponse(
   product: NonNullable<ReturnType<typeof digitalProductForSku>>,
@@ -26,40 +26,63 @@ export async function POST(request: Request) {
   const existingVisitorId = await getVisitorId();
   const visitorId = ensureVisitorId(existingVisitorId);
 
-  if (requestedSku) {
+  const requestedSkus: string[] = Array.isArray(body.skus)
+    ? body.skus.filter((sku: unknown): sku is string => typeof sku === "string")
+    : requestedSku ? [requestedSku] : [];
+
+  if (requestedSkus.length > 0) {
     if (!DIGITAL_SALES_LIVE) {
       return NextResponse.json({ error: "Digital sales are being activated" }, { status: 503 });
     }
-    const product = digitalProductForSku(requestedSku);
-    if (!product) {
-      return NextResponse.json({ error: "Digital product not found" }, { status: 404 });
+    // Prices, availability and duplicates are validated server-side from the catalog.
+    const cart = validateCart(requestedSkus);
+    if (!cart.ok) {
+      return NextResponse.json({ error: cart.errors[0] || "Cart is not valid", errors: cart.errors, warnings: cart.warnings }, { status: 409 });
     }
-    if (!product.enabled) {
-      return NextResponse.json(
-        { error: product.disabledReason || "Digital product is not available yet" },
-        { status: 409 }
-      );
+    for (const product of cart.products) {
+      if (product.kind === "track") {
+        const song = await prisma.song.findUnique({ where: { slug: product.trackSlug } });
+        if (!song) return NextResponse.json({ error: "Song not found" }, { status: 404 });
+      }
     }
-    if (product.kind === "track") {
-      const song = await prisma.song.findUnique({ where: { slug: product.trackSlug } });
-      if (!song) return NextResponse.json({ error: "Song not found" }, { status: 404 });
-    }
-    return digitalCheckoutResponse(product, visitorId, existingVisitorId);
-  }
 
-  if (requestedType === "song_download") {
-    if (!DIGITAL_SALES_LIVE) {
-      return NextResponse.json({ error: "Digital sales are being activated" }, { status: 503 });
+    if (!process.env.STRIPE_SECRET_KEY) {
+      // Fallback only when Stripe sessions cannot be created: single-item payment link.
+      if (cart.products.length === 1) return digitalCheckoutResponse(cart.products[0], visitorId, existingVisitorId);
+      return NextResponse.json({ error: "Digital checkout is not configured" }, { status: 503 });
     }
-    const songId = String(body.songId || "");
-    const song = await prisma.song.findUnique({ where: { id: songId } });
-    if (!song?.slug) return NextResponse.json({ error: "Song not found" }, { status: 404 });
 
-    const product = purchasableTrackForSlug(song.slug);
-    if (!product) {
-      return NextResponse.json({ error: "This song is not available as a WAV download" }, { status: 409 });
-    }
-    return digitalCheckoutResponse(product, visitorId, existingVisitorId);
+    const Stripe = (await import("stripe")).default;
+    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+    const site = process.env.NEXT_PUBLIC_SITE_URL || new URL(request.url).origin;
+    const skus = cart.products.map(product => product.sku);
+    const metadata: Record<string, string> = {
+      type: "digital_cart",
+      visitorId,
+      skus: skus.join(","),
+      sku: skus[0]
+    };
+
+    // ONE Checkout Session / one payment for the whole cart. No payment_method_types
+    // restriction, so Stripe's automatic methods (incl. Apple Pay) stay enabled.
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      line_items: cart.products.map(product => ({ price: product.stripePriceId, quantity: 1 })),
+      client_reference_id: visitorId,
+      success_url: `${site}/purchase-complete?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${site}/#music`,
+      metadata,
+      payment_intent_data: { metadata },
+      invoice_creation: { enabled: true }
+    });
+
+    await prisma.payment.create({
+      data: { type: "digital_cart", amountCents: cart.totalCents, status: "created", stripeSessionId: session.id, metadata }
+    });
+
+    const response = NextResponse.json({ checkoutUrl: session.url, totalCents: cart.totalCents, warnings: cart.warnings });
+    if (!existingVisitorId) setVisitorCookie(response, visitorId);
+    return response;
   }
 
   // Existing non-digital payment path (tips/requests) remains intact.

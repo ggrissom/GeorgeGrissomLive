@@ -51,3 +51,14 @@ test("catalog contains no enabled digital product without a Stripe price", () =>
     assert.match(product.stripePriceId, /^price_/);
   }
 });
+
+import { validateCart } from "./digital-products";
+test("cart: single song", () => { const c = validateCart(["track:what-a-shame"]); assert.equal(c.ok, true); assert.equal(c.totalCents, 200); });
+test("cart: multiple songs deduped", () => { const c = validateCart(["track:what-a-shame","track:get-in-loser","track:what-a-shame"]); assert.equal(c.ok, true); assert.equal(c.products.length, 2); assert.equal(c.totalCents, 400); assert.ok(c.warnings.length); });
+test("cart: album alone", () => { const c = validateCart(["digital-album-preorder"]); assert.equal(c.ok, true); assert.equal(c.totalCents, 1500); });
+test("cart: mixed bundle warns on album overlap", () => { const c = validateCart(["digital-album-preorder","track:what-a-shame"]); assert.equal(c.ok, true); assert.ok(c.warnings.some(w => w.includes("already includes"))); });
+test("cart: unknown/disabled/empty rejected", () => {
+  assert.equal(validateCart([]).ok, false);
+  assert.equal(validateCart(["nope"]).ok, false);
+  assert.equal(validateCart(["early-10-track-collection"]).ok, false);
+});

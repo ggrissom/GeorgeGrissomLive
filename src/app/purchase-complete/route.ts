@@ -28,11 +28,5 @@ export async function GET(request: Request) {
     return NextResponse.redirect(`${site}/?purchase=error`);
   }
 
-  const sku = session.metadata?.sku || "";
-  const songSlug = session.metadata?.songSlug || "";
-  const params = new URLSearchParams({ purchase: "success" });
-  if (sku) params.set("sku", sku);
-  if (songSlug) params.set("song", songSlug);
-
-  return NextResponse.redirect(`${site}/?${params.toString()}`);
+  return NextResponse.redirect(`${site}/checkout/success?session_id=${encodeURIComponent(sessionId)}`);
 }
