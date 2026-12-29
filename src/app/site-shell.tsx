@@ -650,9 +650,13 @@ export default function SiteShell({
 
         <section id="booking" className={styles.bookingSection}>
           <div className={styles.bookingIntro}>
-            <p className={styles.kicker}>BOOKING</p>
-            <h2>Put a date on the calendar.</h2>
-            <p>{siteContent.bookingIntro}</p>
+            <p className={styles.kicker}>BOOKING? HATE MAIL?</p>
+            <h2>
+              Booking inquiries and<br />
+              <s>fan</s><br />
+              hate mail both start here.
+            </h2>
+            <p>Whatever the event or space — a private party, a bar at happy hour, a tasting room, a corporate event, a wedding, a listening room, or something that just doesn&apos;t fit in a neat little box. Solo intimate acoustic can stay right at the level of your patrons, and if you need to fill the room, it&apos;s an easy switch to a full-band sound. Or just send a message.</p>
           </div>
 
           <form className={styles.bookingForm} onSubmit={submitBooking}>
