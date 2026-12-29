@@ -323,7 +323,7 @@ export default function SiteShell({
         // which carries the real site referer. The inquiry is already saved
         // to the database by the API call above either way.
         try {
-          const notify = await fetch("https://formsubmit.co/ajax/georgegrissom@gmail.com", {
+          const notify = await fetch("https://formsubmit.co/ajax/ea1125e631439050e7557602a4547857", {
             method: "POST",
             headers: { "Content-Type": "application/json", Accept: "application/json" },
             body: JSON.stringify({
