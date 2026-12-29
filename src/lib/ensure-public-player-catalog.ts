@@ -59,6 +59,10 @@ export async function ensurePublicPlayerCatalog() {
         ? sourceLinks.publicPlayerSeasons
         : seed.seasons,
       publicPlayerConfigVersion: CONFIG_VERSION,
+      // George hid One Question from the player Dec 29, 2026 while he redoes it.
+      ...(seed.slug === "one-question" && !sourceLinks.oneQuestionPlayerHidden20261229
+        ? { oneQuestionPlayerHidden20261229: true }
+        : {}),
       // George set How Dare You as the default song on Dec 21, 2026.
       publicPlayerDefault: seed.slug === "how-dare-you"
     };
@@ -86,6 +90,7 @@ export async function ensurePublicPlayerCatalog() {
       sourceLinks.hostedFileName !== nextSourceLinks.hostedFileName ||
       JSON.stringify(sourceLinks.publicPlayerSeasons) !== JSON.stringify(nextSourceLinks.publicPlayerSeasons) ||
       sourceLinks.publicPlayerDefault !== nextSourceLinks.publicPlayerDefault ||
+      sourceLinks.oneQuestionPlayerHidden20261229 !== nextSourceLinks.oneQuestionPlayerHidden20261229 ||
       configuredVersion < CONFIG_VERSION;
 
     if (configuredVersion >= CONFIG_VERSION && !needsSourceUpdate) {
@@ -98,6 +103,11 @@ export async function ensurePublicPlayerCatalog() {
     };
 
     if (!existing.slug) data.slug = seed.slug;
+
+    if (seed.slug === "one-question" && !sourceLinks.oneQuestionPlayerHidden20261229) {
+      // One-time hide; Admin can re-shortlist it later without a code change.
+      data.publicShortlist = false;
+    }
 
     if (configuredVersion < CONFIG_VERSION) {
       data.title = seed.title;

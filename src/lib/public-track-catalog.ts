@@ -34,7 +34,8 @@ export const PUBLIC_TRACKS: PublicTrackSeed[] = [
     title: "One Question",
     fileId: "1r7oOGiQgoWqnAvHnlm2msOInZ78YnyOV",
     seasons: ["From the Setlist", "A Taste For Crow"],
-    defaultPublic: true,
+    // Hidden from the player Dec 29, 2026 while George redoes the song.
+    defaultPublic: false,
     hostedFileName: "14 - One Question.mp3"
   },
   {
