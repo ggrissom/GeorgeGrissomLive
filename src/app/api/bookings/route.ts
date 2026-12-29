@@ -52,7 +52,16 @@ async function sendNotification(body: Record<string, unknown>) {
 }
 
 export async function POST(request: Request) {
-  const body = await request.json();
+  const body = await request.json().catch(() => null);
+  const name = typeof body?.name === "string" ? body.name.trim() : "";
+  const email = typeof body?.email === "string" ? body.email.trim() : "";
+  const phone = typeof body?.phone === "string" ? body.phone.trim() : "";
+  if (!name || !email || !phone || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return NextResponse.json(
+      { error: "Name, a valid email, and phone are required." },
+      { status: 400 }
+    );
+  }
 
   const details = [
     body.message || "",
@@ -65,9 +74,9 @@ export async function POST(request: Request) {
 
   const inquiry = await prisma.bookingInquiry.create({
     data: {
-      name: body.name || "Unknown",
-      email: body.email || null,
-      phone: body.phone || null,
+      name,
+      email,
+      phone,
       date: body.date || null,
       venue: body.venue || null,
       message: details

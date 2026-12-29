@@ -628,8 +628,8 @@ export default function SiteShell({
 
           <form className={styles.bookingForm} onSubmit={submitBooking}>
             <label>Name<input name="name" required /></label>
-            <label>Email<input name="email" type="email" /></label>
-            <label>Phone<input name="phone" /></label>
+            <label>Email<input name="email" type="email" required /></label>
+            <label>Phone<input name="phone" type="tel" required /></label>
             <label>Date<input name="date" type="date" /></label>
             <label>Venue / event<input name="venue" /></label>
             <label>City / location<input name="location" /></label>
