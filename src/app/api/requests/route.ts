@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { isAdminRequest } from "@/lib/auth";
+import { stripeSecretKey } from "@/lib/stripe-key";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -30,11 +31,11 @@ export async function POST(request: Request) {
       message: body.message || null,
       tipAmountCents,
       promoteUrl: body.promoteUrl || null,
-      paymentStatus: process.env.STRIPE_SECRET_KEY && tipAmountCents > 0 ? "pending_stripe" : "manual_or_demo"
+      paymentStatus: stripeSecretKey() && tipAmountCents > 0 ? "pending_stripe" : "manual_or_demo"
     }
   });
 
-  if (process.env.STRIPE_SECRET_KEY && tipAmountCents > 0) {
+  if (stripeSecretKey() && tipAmountCents > 0) {
     const checkout = await createCheckout(created.id, tipAmountCents, "Song request tip");
     return NextResponse.json({ request: created, checkoutUrl: checkout.url });
   }
@@ -57,7 +58,7 @@ export async function PATCH(request: Request) {
 
 async function createCheckout(requestId: string, amountCents: number, label: string) {
   const Stripe = (await import("stripe")).default;
-  const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+  const stripe = new Stripe(stripeSecretKey()!);
   const site = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
   const session = await stripe.checkout.sessions.create({
     mode: "payment",

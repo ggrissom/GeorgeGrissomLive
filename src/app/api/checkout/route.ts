@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { ensureVisitorId, getVisitorId, setVisitorCookie } from "@/lib/jukebox-access";
 import { DIGITAL_SALES_LIVE, digitalProductForSku, purchasableTrackForSlug, validateCart } from "@/lib/digital-products";
+import { stripeSecretKey } from "@/lib/stripe-key";
 
 function digitalCheckoutResponse(
   product: NonNullable<ReturnType<typeof digitalProductForSku>>,
@@ -46,14 +47,14 @@ export async function POST(request: Request) {
       }
     }
 
-    if (!process.env.STRIPE_SECRET_KEY) {
+    if (!stripeSecretKey()) {
       // Fallback only when Stripe sessions cannot be created: single-item payment link.
       if (cart.products.length === 1) return digitalCheckoutResponse(cart.products[0], visitorId, existingVisitorId);
       return NextResponse.json({ error: "Digital checkout is not configured" }, { status: 503 });
     }
 
     const Stripe = (await import("stripe")).default;
-    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+    const stripe = new Stripe(stripeSecretKey());
     const site = process.env.NEXT_PUBLIC_SITE_URL || new URL(request.url).origin;
     const skus = cart.products.map(product => product.sku);
     const metadata: Record<string, string> = {
@@ -98,7 +99,7 @@ export async function POST(request: Request) {
   const label = String(body.label || "George Grissom Live");
   const metadata: Record<string, string> = { type, visitorId };
 
-  if (!process.env.STRIPE_SECRET_KEY) {
+  if (!stripeSecretKey()) {
     const payment = await prisma.payment.create({
       data: { type, amountCents, status: "demo_no_stripe", metadata }
     });
@@ -108,7 +109,7 @@ export async function POST(request: Request) {
   }
 
   const Stripe = (await import("stripe")).default;
-  const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+  const stripe = new Stripe(stripeSecretKey());
   const site = process.env.NEXT_PUBLIC_SITE_URL || "https://georgegrissom.com";
 
   const session = await stripe.checkout.sessions.create({

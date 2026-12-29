@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { fulfillCheckoutSession } from "@/lib/stripe-fulfillment";
 import { isFulfillmentEventType } from "@/lib/stripe-fulfillment-policy";
 import { stripeWebhookSigningSecret } from "@/lib/stripe-webhook-secret";
+import { stripeSecretKey } from "@/lib/stripe-key";
 
 export const runtime = "nodejs";
 
@@ -12,7 +13,7 @@ export async function POST(request: Request) {
   }
 
   const Stripe = (await import("stripe")).default;
-  const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "sk_test_webhook_verification_only");
+  const stripe = new Stripe(stripeSecretKey() || "sk_test_webhook_verification_only");
   const body = await request.text();
   const signature = request.headers.get("stripe-signature");
   if (!signature) return NextResponse.json({ error: "Missing signature" }, { status: 400 });

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { fulfillCheckoutSession } from "@/lib/stripe-fulfillment";
 import { isPaidCheckoutSession } from "@/lib/stripe-fulfillment-policy";
+import { stripeSecretKey } from "@/lib/stripe-key";
 
 export const runtime = "nodejs";
 
@@ -9,12 +10,12 @@ export async function GET(request: Request) {
   const sessionId = url.searchParams.get("session_id");
   const site = process.env.NEXT_PUBLIC_SITE_URL || url.origin;
 
-  if (!sessionId || !process.env.STRIPE_SECRET_KEY) {
+  if (!sessionId || !stripeSecretKey()) {
     return NextResponse.redirect(`${site}/?purchase=error`);
   }
 
   const Stripe = (await import("stripe")).default;
-  const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+  const stripe = new Stripe(stripeSecretKey());
   const session: any = await stripe.checkout.sessions.retrieve(sessionId).catch(() => null);
 
   if (!isPaidCheckoutSession(session)) {

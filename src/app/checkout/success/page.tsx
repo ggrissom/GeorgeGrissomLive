@@ -2,6 +2,7 @@ import { digitalProductForSku } from "@/lib/digital-products";
 import { fulfillCheckoutSession } from "@/lib/stripe-fulfillment";
 import { isPaidCheckoutSession } from "@/lib/stripe-fulfillment-policy";
 import DownloadAll from "./download-all";
+import { stripeSecretKey } from "@/lib/stripe-key";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -10,9 +11,9 @@ export default async function CheckoutSuccess({ searchParams }: { searchParams: 
   const { session_id: sessionId } = await searchParams;
   let items: { title: string; priceCents: number; slug: string | null; immediate: boolean }[] = [];
   let paid = false;
-  if (sessionId && process.env.STRIPE_SECRET_KEY) {
+  if (sessionId && stripeSecretKey()) {
     const Stripe = (await import("stripe")).default;
-    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+    const stripe = new Stripe(stripeSecretKey());
     const session: any = await stripe.checkout.sessions.retrieve(sessionId).catch(() => null);
     if (session && isPaidCheckoutSession(session)) {
       paid = true;
