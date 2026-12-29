@@ -75,6 +75,8 @@ type BookingRow = { id: string; name: string; email?: string; phone?: string; ve
 type SiteContent = {
   heroLead: string;
   heroProof: string;
+  bookingEyebrow: string;
+  bookingHeading: string;
   bookingIntro: string;
   storyIntro: string;
   counterfistHeading: string;
@@ -158,13 +160,15 @@ export default function AdminApp() {
 
   return (
     <>
-      <header className="site-header">
-        <a className="brand" href="/">
+      <header className="site-header admin-header">
+        <a className="brand admin-brand" href="/">
           <span className="mic">🎙️</span>
           <span><strong>George Admin</strong><small>Private performer dashboard</small></span>
         </a>
-        <nav><a href="/">Public site</a></nav>
-        <button className="ghost" onClick={logout}>Log out</button>
+        <div className="admin-header-actions">
+          <button className="ghost" onClick={logout}>Log out</button>
+          <nav><a href="/">Public site</a></nav>
+        </div>
       </header>
       <main className="admin-shell">
         {toast && <p className="toast">{toast}</p>}
@@ -1087,6 +1091,8 @@ function SiteContentEditor({
       <div className="form">
         {field("heroLead", "Home — primary booking pitch", 3)}
         {field("heroProof", "Home — voice / performance promotion", 5)}
+        {field("bookingEyebrow", "Booking section eyebrow (small font)", 1)}
+        {field("bookingHeading", "Booking section heading (large font)", 1)}
         {field("bookingIntro", "Booking section intro", 4)}
         {field("storyIntro", "Story section intro", 4)}
         {field("counterfistHeading", "Counterfist heading", 2)}

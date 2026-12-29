@@ -38,6 +38,8 @@ type AlbumPreorder = {
 type SiteContent = {
   heroLead: string;
   heroProof: string;
+  bookingEyebrow: string;
+  bookingHeading: string;
   bookingIntro: string;
   storyIntro: string;
   counterfistHeading: string;
@@ -650,13 +652,9 @@ export default function SiteShell({
 
         <section id="booking" className={styles.bookingSection}>
           <div className={styles.bookingIntro}>
-            <p className={styles.kicker}>BOOKING? HATE MAIL?</p>
-            <h2>
-              Booking and even<br />
-              <s>fan</s> mail<br />
-              hate mail both start here.
-            </h2>
-            <p>Whatever the event or space — a private party, a bar at happy hour, a tasting room, a corporate event, a wedding, a listening room, or something that just doesn&apos;t fit in a neat little box. Solo intimate acoustic can stay right at the level of your patrons, and if you need to fill the room, it&apos;s an easy switch to a full-band sound. Or just send a message.</p>
+            <p className={styles.kicker}>{siteContent.bookingEyebrow}</p>
+            <h2>{siteContent.bookingHeading}</h2>
+            <p>{siteContent.bookingIntro}</p>
           </div>
 
           <form className={styles.bookingForm} onSubmit={submitBooking}>

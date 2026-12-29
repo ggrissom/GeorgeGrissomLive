@@ -1151,3 +1151,28 @@ html[data-theme="light"] .jukebox {
     top: 45.5%;
   }
 }
+
+/* Compact admin header: single row, logout top-right, public site bottom-right */
+.site-header.admin-header {
+  flex-direction: row;
+  align-items: stretch;
+  gap: 0.75rem;
+  padding: 0.45rem clamp(0.75rem, 3vw, 2rem);
+}
+.admin-brand { min-width: 0; gap: 0.55rem; align-self: center; }
+.admin-brand .mic { width: 2rem; height: 2rem; font-size: 0.95rem; }
+.admin-brand strong { font-size: 1.05rem; }
+.admin-brand small { font-size: 0.68rem; margin-top: 0.1rem; }
+.admin-header-actions {
+  margin-left: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.15rem;
+}
+.admin-header-actions .ghost { padding: 0.25rem 0.7rem; font-size: 0.82rem; }
+.admin-header-actions nav { justify-content: flex-end; font-size: 0.82rem; }
+@media (max-width: 760px) {
+  .site-header.admin-header { flex-direction: row; align-items: stretch; }
+}
