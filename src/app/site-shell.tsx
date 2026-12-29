@@ -210,6 +210,10 @@ export default function SiteShell({
     audio.play().catch(() => setPlaying(false));
   }, [activeTrack, filter]);
 
+  function trackAudioSrc(track: Track) {
+    return `/api/public-audio/${encodeURIComponent(track.id)}`;
+  }
+
   function activateAndPlay(index: number) {
     if (index < 0 || index >= tracks.length) return;
 
@@ -221,7 +225,25 @@ export default function SiteShell({
       return;
     }
 
-    autoplayAfterTrackChangeRef.current = true;
+    const target = tracks[index];
+    setProgress(0);
+    setElapsed("0:00");
+    setDuration("0:00");
+
+    if (audio && filter !== "Counterfist Archive") {
+      // Switch the media element to the selected track synchronously inside
+      // the click/tap handler. Deferring load()+play() to an effect after
+      // setState loses the user-gesture context on mobile Safari, which can
+      // leave the first/default track loaded instead of the selected one.
+      // React then re-renders with this same src, so it does not reload.
+      autoplayAfterTrackChangeRef.current = false;
+      audio.pause();
+      audio.src = trackAudioSrc(target);
+      audio.load();
+      audio.play().catch(() => setPlaying(false));
+    } else {
+      autoplayAfterTrackChangeRef.current = true;
+    }
     setActiveTrack(index);
   }
 
@@ -262,8 +284,15 @@ export default function SiteShell({
   function togglePlay() {
     const audio = audioRef.current;
     if (!audio || filter === "Counterfist Archive" || !current) return;
-    if (audio.paused) audio.play().catch(() => setPlaying(false));
-    else audio.pause();
+    if (audio.paused) {
+      // Never resume a stale/default track after a selection change.
+      const expectedSrc = trackAudioSrc(current);
+      if (!audio.src.endsWith(expectedSrc)) {
+        audio.src = expectedSrc;
+        audio.load();
+      }
+      audio.play().catch(() => setPlaying(false));
+    } else audio.pause();
   }
 
   function moveInVisibleQueue(direction: 1 | -1) {
