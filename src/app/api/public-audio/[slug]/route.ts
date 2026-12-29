@@ -200,14 +200,20 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
     }
   }
 
-  if (seeded?.hostedFileName) {
-    const chunked = await readChunkedAudio(seeded.slug, request.headers.get("range"));
-    if (chunked) return chunked;
+  const blobSlug =
+    seeded?.hostedFileName ? seeded.slug
+    : links.playerAudioBlob === true && song.slug ? song.slug
+    : null;
+  if (blobSlug) {
+    if (seeded?.hostedFileName) {
+      const chunked = await readChunkedAudio(seeded.slug, request.headers.get("range"));
+      if (chunked) return chunked;
+    }
     try {
-      const blobAudio = await streamPlayerAudio(seeded.slug, request.headers.get("range"));
+      const blobAudio = await streamPlayerAudio(blobSlug, request.headers.get("range"));
       if (blobAudio.status === 200 || blobAudio.status === 206) return blobAudio;
     } catch (error) {
-      console.error("Vercel player audio failed", { slug: seeded.slug, error });
+      console.error("Vercel player audio failed", { slug: blobSlug, error });
     }
   }
 

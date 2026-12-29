@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { upload } from "@vercel/blob/client";
 
 type Tab = "player" | "content" | "live" | "events" | "setlists" | "songs" | "import" | "search" | "record" | "uploads" | "bookings";
 
@@ -713,28 +714,60 @@ function PlayerManager({
       formData.get("seasonSetlist") === "on" ? "From the Setlist" : null,
       formData.get("seasonCrow") === "on" ? "A Taste For Crow" : null
     ].filter(Boolean) as PublicPlayerSeason[];
-
+    const title = String(formData.get("title") || "").trim();
+    const artist = String(formData.get("artist") || "George Grissom").trim();
+    const liveOnPlayer = formData.get("liveOnPlayer") === "on";
+    const file = formData.get("mp3File");
     const audioUrl = String(formData.get("audioUrl") || "").trim();
-    if (!audioUrl) {
-      setToast("Enter the full MP3 URL.");
+
+    if (file instanceof File && file.size > 0) {
+      if (!/\.mp3$/i.test(file.name) && !["audio/mpeg", "audio/mp3"].includes(file.type)) {
+        setToast("Choose an MP3 file.");
+        return;
+      }
+      if (file.size > 50 * 1024 * 1024) {
+        setToast("MP3 is over the 50 MB upload limit.");
+        return;
+      }
+      const slug = title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+      if (!slug) { setToast("Enter a song title."); return; }
+      try {
+        setToast(`Uploading ${file.name}…`);
+        await upload(`player-audio/${slug}.mp3`, file, {
+          access: "private",
+          handleUploadUrl: "/api/player-upload",
+          contentType: "audio/mpeg"
+        });
+        const res = await fetch("/api/player-upload/complete", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title, artist, slug, seasons, publicShortlist: liveOnPlayer, fileName: file.name })
+        });
+        const data = await res.json().catch(() => ({}));
+        setToast(res.ok ? "Song uploaded and added to the player." : data.error || "Upload finished but saving the song failed.");
+      } catch (error) {
+        setToast(error instanceof Error ? `Upload failed: ${error.message}` : "Upload failed.");
+      }
+      await refresh();
+      await loadCatalog();
       return;
     }
 
+    if (!audioUrl) {
+      setToast("Choose an MP3 file to upload (or paste a legacy MP3 URL).");
+      return;
+    }
     const body = {
-      title: String(formData.get("title") || "").trim(),
-      artist: String(formData.get("artist") || "George Grissom").trim(),
+      title,
+      artist,
       audioUrl,
       album: seasons.includes("A Taste For Crow") ? "A Taste For Crow" : seasons[0] || "Unsorted",
       isPublic: true,
-      publicShortlist: formData.get("liveOnPlayer") === "on",
+      publicShortlist: liveOnPlayer,
       paidCatalog: false,
       requestable: false,
-      sourceLinks: {
-        publicPlayerSeasons: seasons,
-        publicPlayerDefault: false
-      }
+      sourceLinks: { publicPlayerSeasons: seasons, publicPlayerDefault: false }
     };
-
     const res = await fetch("/api/songs", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -756,7 +789,7 @@ function PlayerManager({
     for (const song of songs) {
       if (song.artist === "Counterfist") continue;
       const seasons = configuredPlayerSeasons(song);
-      const hasMp3Source = Boolean(song.audioUrl || song.sourceLinks?.hostedFileName || song.sourceLinks?.fullMp3DriveFileId || seasons.length);
+      const hasMp3Source = Boolean(song.audioUrl || song.sourceLinks?.playerAudioBlob || song.sourceLinks?.hostedFileName || song.sourceLinks?.fullMp3DriveFileId || seasons.length);
       if (!hasMp3Source) continue;
       const key = song.slug || song.id;
       if (!merged.has(key)) merged.set(key, song);
@@ -879,7 +912,8 @@ function PlayerManager({
         <h3>Add a player song</h3>
         <input name="title" placeholder="Song title" required />
         <input name="artist" placeholder="Artist" defaultValue="George Grissom" />
-        <input name="audioUrl" type="url" placeholder="Full MP3 URL" required />
+        <label>MP3 file<input name="mp3File" type="file" accept="audio/mpeg,audio/mp3,.mp3" /></label>
+        <input name="audioUrl" type="url" placeholder="Optional legacy MP3 URL (only if not uploading)" />
         <fieldset>
           <legend>Playlist</legend>
           <label><input name="seasonSetlist" type="checkbox" defaultChecked /> From the Setlist</label>
@@ -893,7 +927,7 @@ function PlayerManager({
       {catalogError && <p className="muted">{catalogError}</p>}
 
       <table className="table">
-        <thead><tr><th>Song</th><th>Full MP3 URL</th><th>Playlist / visibility / default</th></tr></thead>
+        <thead><tr><th>Song</th><th>MP3 URL (optional legacy)</th><th>Playlist / visibility / default</th></tr></thead>
         <tbody>
           {playerSongs.map(song => (
             <PlayerSongEditor
@@ -945,8 +979,8 @@ function PlayerSongEditor({
   }
 
   async function save() {
-    if (!audioUrl.trim()) {
-      setToast("This song needs a full MP3 URL.");
+    if (!audioUrl.trim() && !song.sourceLinks?.playerAudioBlob && !song.sourceLinks?.hostedFileName && !song.sourceLinks?.catalogSeed) {
+      setToast("Upload an MP3 or enter a legacy MP3 URL for this song.");
       return;
     }
     if (liveOnPlayer && seasons.length === 0) {
@@ -1005,7 +1039,7 @@ function PlayerSongEditor({
           type="url"
           value={audioUrl}
           onChange={event => setAudioUrl(event.target.value)}
-          placeholder="https://…/song.mp3"
+          placeholder="Optional legacy URL — blank uses uploaded MP3"
         />
         {audioUrl && (
           <><br /><a className="ghost" href={audioUrl} target="_blank" rel="noreferrer">Test MP3</a></>
