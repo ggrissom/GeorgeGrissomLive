@@ -45,40 +45,10 @@ async function sendNotification(body: Record<string, unknown>) {
     return res.ok ? "sent" : `email_service_${res.status}`;
   }
 
-  // FormSubmit requires a Referer from the site; a bare server-side fetch
-  // without one is rejected (403 / "open this page through a web server"),
-  // which is why no booking emails were arriving. The first submission also
-  // triggers a one-time "Activate Form" email to the recipient.
-  const notify = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(recipient)}`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-      Referer: "https://georgegrissom.com/",
-      Origin: "https://georgegrissom.com",
-      "User-Agent": "Mozilla/5.0 (compatible; GeorgeGrissom.com booking form)"
-    },
-    body: JSON.stringify({
-      _subject: "IMPORTANT — New GeorgeGrissom.com Booking Inquiry",
-      _template: "table",
-      _captcha: "false",
-      _url: "https://georgegrissom.com/#booking",
-      _replyto: body.email || "",
-      important: "YES",
-      submitted_at: new Date().toISOString(),
-      ...fields
-    })
-  });
-  const text = await notify.text().catch(() => "");
-  let parsed: { success?: unknown; message?: unknown } = {};
-  try { parsed = JSON.parse(text); } catch { /* non-JSON response */ }
-  const message = String(parsed.message || "");
-  if (!notify.ok || String(parsed.success) !== "true") {
-    console.error("Booking email (FormSubmit) not delivered", notify.status, message || text.slice(0, 300));
-    if (/activat/i.test(message)) return "activation_needed";
-    return notify.ok ? "email_service_rejected" : `email_service_${notify.status}`;
-  }
-  return "sent";
+  // No server email provider configured. FormSubmit rejects requests from
+  // the hosting provider's servers (403), so the browser sends the email
+  // notification after this API saves the inquiry (see site-shell.tsx).
+  return "client_notification";
 }
 
 export async function POST(request: Request) {

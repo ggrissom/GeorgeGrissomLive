@@ -316,7 +316,38 @@ export default function SiteShell({
 
     if (response.ok) {
       const result = await response.json().catch(() => ({}));
-      setBookingStatus(result.notificationStatus === "sent"
+      let emailed = result.notificationStatus === "sent";
+      if (!emailed) {
+        // FormSubmit rejects server-side requests from the hosting provider
+        // (403), so send the email notification from the visitor's browser,
+        // which carries the real site referer. The inquiry is already saved
+        // to the database by the API call above either way.
+        try {
+          const notify = await fetch("https://formsubmit.co/ajax/georgegrissom@gmail.com", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({
+              _subject: "IMPORTANT — New GeorgeGrissom.com Booking Inquiry",
+              _template: "table",
+              _captcha: "false",
+              _replyto: form.get("email") || "",
+              name: form.get("name") || "Unknown",
+              email: form.get("email") || "Not provided",
+              phone: form.get("phone") || "Not provided",
+              requested_date: form.get("date") || "Not provided",
+              venue_event: form.get("venue") || "Not provided",
+              city_location: form.get("location") || "Not provided",
+              event_type: form.get("eventType") || "Not provided",
+              estimated_audience: form.get("audience") || "Not provided",
+              budget_fee_range: form.get("budget") || "Not provided",
+              message: form.get("message") || "Not provided"
+            })
+          });
+          const notifyResult = await notify.json().catch(() => ({}));
+          emailed = notify.ok && String(notifyResult.success) === "true";
+        } catch { /* inquiry is saved; email is best-effort */ }
+      }
+      setBookingStatus(emailed
         ? "Inquiry received. Email notification sent."
         : "Inquiry received.");
       formElement.reset();
