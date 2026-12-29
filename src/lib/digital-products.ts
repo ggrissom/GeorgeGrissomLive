@@ -1,4 +1,4 @@
-export type DigitalProductKind = "track" | "preorder" | "collection";
+export type DigitalProductKind = "track" | "preorder" | "collection" | "test";
 
 export const DIGITAL_SALES_LIVE = true;
 
@@ -144,6 +144,24 @@ const TRACK_PRODUCTS: DigitalProduct[] = [
 
 export const DIGITAL_PRODUCTS: DigitalProduct[] = [
   ...TRACK_PRODUCTS,
+  {
+    sku: "store-test",
+    kind: "test",
+    title: "Store Test",
+    priceCents: 50,
+    stripeProductId: "prod_VttWQv7BTndKlb",
+    stripePriceId: "price_1Us5jbCxVbwtTLOG2k7BYtiL",
+    stripePaymentLinkUrl: "https://buy.stripe.com/7sY5kC34S8ZV1fa83I5ZC0a",
+    enabled: true,
+    immediateDownload: false,
+    deliveryFormat: "future",
+    trackSlug: "",
+    wavDriveFileId: "",
+    wavBlobPathname: "",
+    wavFileName: "",
+    disabledReason: ""
+  },
+
   {
     sku: "digital-album-preorder",
     kind: "preorder",

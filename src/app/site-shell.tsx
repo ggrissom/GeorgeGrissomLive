@@ -475,6 +475,18 @@ export default function SiteShell({
               )}
             </div>
           )}
+          {typeof window !== "undefined" && new URLSearchParams(window.location.search).has("store-test") && (
+            <div className={styles.digitalOffer}>
+              <div>
+                <span>STORE TEST</span>
+                <strong>Store Test</strong>
+                <p>Checkout test only — not a song, no download. $0.50.</p>
+              </div>
+              <button type="button" onClick={() => startCheckout("store-test")} disabled={checkoutSku === "store-test"}>
+                {checkoutSku === "store-test" ? "Opening checkout…" : "Store Test · $0.50"}
+              </button>
+            </div>
+          )}
           {purchaseStatus && <p className={styles.purchaseStatus}>{purchaseStatus}</p>}
           {filter !== "Counterfist Archive" && (
             <p className={styles.purchaseStatus}>
