@@ -65,7 +65,9 @@ export async function POST(request: Request) {
 
     // ONE Checkout Session / one payment for the whole cart. No payment_method_types
     // restriction, so Stripe's automatic methods (incl. Apple Pay) stay enabled.
-    const session = await stripe.checkout.sessions.create({
+    let session;
+    try {
+      session = await stripe.checkout.sessions.create({
       mode: "payment",
       line_items: cart.products.map(product => ({ price: product.stripePriceId, quantity: 1 })),
       client_reference_id: visitorId,
@@ -73,8 +75,13 @@ export async function POST(request: Request) {
       cancel_url: `${site}/#music`,
       metadata,
       payment_intent_data: { metadata },
-      invoice_creation: { enabled: true }
-    });
+        invoice_creation: { enabled: true }
+      });
+    } catch (error) {
+      console.error("Stripe cart checkout failed", error);
+      if (cart.products.length === 1) return digitalCheckoutResponse(cart.products[0], visitorId, existingVisitorId);
+      return NextResponse.json({ error: "Cart checkout is temporarily unavailable — Stripe key needs attention in Vercel. Single songs can still be bought one at a time." }, { status: 503 });
+    }
 
     await prisma.payment.create({
       data: { type: "digital_cart", amountCents: cart.totalCents, status: "created", stripeSessionId: session.id, metadata }
