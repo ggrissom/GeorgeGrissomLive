@@ -63,8 +63,8 @@ export async function ensurePublicPlayerCatalog() {
       ...(seed.slug === "one-question" && !sourceLinks.oneQuestionPlayerHidden20261229
         ? { oneQuestionPlayerHidden20261229: true }
         : {}),
-      // George set How Dare You as the default song on Dec 21, 2026.
-      publicPlayerDefault: seed.slug === "how-dare-you"
+      // Default track for the public player.
+      publicPlayerDefault: seed.slug === "nose-to-the-grindstone"
     };
 
     if (!existing) {
