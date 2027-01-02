@@ -16,10 +16,11 @@ function primaryAlbum(seasons: string[]) {
   return seasons[0] || "Unsorted";
 }
 
-async function hideLegacyDuplicateRows(seed: (typeof PUBLIC_TRACKS)[number], keepId: string) {
+async function hideLegacyDuplicateRows(seed: (typeof PUBLIC_TRACKS)[number], keepId: string, duplicateIds: string[]) {
+  if (!duplicateIds.length) return;
   await prisma.song.updateMany({
     where: {
-      id: { not: keepId },
+      id: { in: duplicateIds, not: keepId },
       slug: null,
       title: { in: [seed.title, ...(seed.aliases || [])] },
       publicShortlist: true
@@ -29,17 +30,16 @@ async function hideLegacyDuplicateRows(seed: (typeof PUBLIC_TRACKS)[number], kee
 }
 
 export async function ensurePublicPlayerCatalog() {
+  // Read all catalog candidates once instead of querying each track on every page load.
+  const rows = await prisma.song.findMany({ where: { OR: [
+    { slug: { in: PUBLIC_TRACKS.map(seed => seed.slug) } },
+    { title: { in: PUBLIC_TRACKS.flatMap(seed => [seed.title, ...(seed.aliases || [])]) } }
+  ] }, orderBy: { id: "asc" } });
   for (const seed of PUBLIC_TRACKS) {
-    const bySlug = await prisma.song.findUnique({ where: { slug: seed.slug } });
-    const byTitle = bySlug
-      ? null
-      : await prisma.song.findFirst({
-          where: {
-            title: {
-              in: [seed.title, ...(seed.aliases || [])]
-            }
-          }
-        });
+    const titles = [seed.title, ...(seed.aliases || [])];
+    const bySlug = rows.find(row => row.slug === seed.slug);
+    const byTitle = bySlug ? null : rows.find(row => row.slug === null && titles.includes(row.title));
+    const duplicateIds = rows.filter(row => row.slug === null && row.publicShortlist && titles.includes(row.title)).map(row => row.id);
 
     const existing = bySlug || byTitle;
     const sourceLinks = normalizeSourceLinks(existing?.sourceLinks);
@@ -81,7 +81,7 @@ export async function ensurePublicPlayerCatalog() {
           isPublic: true
         }
       });
-      await hideLegacyDuplicateRows(seed, created.id);
+      await hideLegacyDuplicateRows(seed, created.id, duplicateIds);
       continue;
     }
 
@@ -94,7 +94,7 @@ export async function ensurePublicPlayerCatalog() {
       configuredVersion < CONFIG_VERSION;
 
     if (configuredVersion >= CONFIG_VERSION && !needsSourceUpdate) {
-      await hideLegacyDuplicateRows(seed, existing.id);
+      await hideLegacyDuplicateRows(seed, existing.id, duplicateIds);
       continue;
     }
 
@@ -122,6 +122,6 @@ export async function ensurePublicPlayerCatalog() {
       where: { id: existing.id },
       data
     });
-    await hideLegacyDuplicateRows(seed, existing.id);
+    await hideLegacyDuplicateRows(seed, existing.id, duplicateIds);
   }
 }
